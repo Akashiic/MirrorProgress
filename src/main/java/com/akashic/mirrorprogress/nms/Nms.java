@@ -4,11 +4,10 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.lang.reflect.Constructor;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
+import java.lang.invoke.MethodHandle;
 import java.util.Base64;
 import org.bukkit.Bukkit;
+import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
@@ -26,24 +25,23 @@ public final class Nms {
 
     private static final String PREFIX = "n1:";
 
-    private final Method asNmsCopy;
-    private final Method asCraftMirror;
-    private final Method writeItem;
-    private final Method loadItem;
-    private final Method writeCompressed;
-    private final Method readCompressed;
-    private final Constructor<?> newCompound;
-    private final Method getCompound;
-    private final Method setTag;
-    private final Method hasKey;
-    private final Method getString;
-    private final Method setString;
-    private final Method getLong;
-    private final Method setLong;
-    private final Method removeTag;
-    private final Method getEntityData;
-    private final Class<?> compoundClass;
+    private final MethodHandle asNmsCopy;
+    private final MethodHandle asCraftMirror;
+    private final MethodHandle writeItem;
+    private final MethodHandle loadItem;
+    private final MethodHandle writeCompressed;
+    private final MethodHandle readCompressed;
+    private final MethodHandle newCompound;
+    private final MethodHandle getCompound;
+    private final MethodHandle setTag;
+    private final MethodHandle hasKey;
+    private final MethodHandle getString;
+    private final MethodHandle setString;
+    private final MethodHandle getLong;
+    private final MethodHandle setLong;
+    private final MethodHandle getEntityData;
     private final Class<?> entityClass;
+    private final Class<?> compoundClass;
     private final ClassLoader serverLoader;
     private final String craftPackage;
 
@@ -51,61 +49,56 @@ public final class Nms {
         try {
             craftPackage = Bukkit.getServer().getClass().getPackage().getName();
             Class<?> craftItemStack = Class.forName(craftPackage + ".inventory.CraftItemStack");
-            asNmsCopy = craftItemStack.getMethod("asNMSCopy", ItemStack.class);
-            Class<?> nmsItemStack = asNmsCopy.getReturnType();
+            var asNmsCopyMethod = craftItemStack.getMethod("asNMSCopy", ItemStack.class);
+            Class<?> nmsItemStack = asNmsCopyMethod.getReturnType();
             serverLoader = nmsItemStack.getClassLoader();
-            asCraftMirror = craftItemStack.getMethod("asCraftMirror", nmsItemStack);
+            asNmsCopy = Reflect.generic(asNmsCopyMethod);
+            asCraftMirror = Reflect.generic(craftItemStack.getMethod("asCraftMirror", nmsItemStack));
 
             compoundClass = Class.forName("net.minecraft.nbt.NBTTagCompound", false, serverLoader);
             Class<?> nbtBase = Class.forName("net.minecraft.nbt.NBTBase", false, serverLoader);
             Class<?> streamTools = Class.forName("net.minecraft.nbt.CompressedStreamTools", false, serverLoader);
             entityClass = Class.forName("net.minecraft.entity.Entity", false, serverLoader);
-            newCompound = compoundClass.getConstructor();
+            var constructor = compoundClass.getConstructor();
+            newCompound = java.lang.invoke.MethodHandles.lookup().unreflectConstructor(constructor)
+                .asType(java.lang.invoke.MethodType.genericMethodType(0));
 
-            writeItem = Reflect.method(nmsItemStack, false, compoundClass, new Class<?>[]{compoundClass},
-                "func_77955_b", "writeToNBT");
-            loadItem = Reflect.method(nmsItemStack, true, nmsItemStack, new Class<?>[]{compoundClass},
-                "func_77949_a", "loadItemStackFromNBT");
-            writeCompressed = Reflect.method(streamTools, true, void.class,
-                new Class<?>[]{compoundClass, OutputStream.class}, "func_74799_a", "writeCompressed");
-            readCompressed = Reflect.method(streamTools, true, compoundClass, new Class<?>[]{InputStream.class},
+            Class<?>[] compound = {compoundClass};
+            Class<?>[] key = {String.class};
+            writeItem = Reflect.handle(nmsItemStack, false, compoundClass, compound, "func_77955_b", "writeToNBT");
+            loadItem = Reflect.handle(nmsItemStack, true, nmsItemStack, compound, "func_77949_a", "loadItemStackFromNBT");
+            writeCompressed = Reflect.handle(streamTools, true, void.class, new Class<?>[]{compoundClass, OutputStream.class},
+                "func_74799_a", "writeCompressed");
+            readCompressed = Reflect.handle(streamTools, true, compoundClass, new Class<?>[]{InputStream.class},
                 "func_74796_a", "readCompressed");
-
-            getCompound = Reflect.method(compoundClass, false, compoundClass, new Class<?>[]{String.class},
-                "func_74775_l", "getCompoundTag");
-            setTag = Reflect.method(compoundClass, false, void.class, new Class<?>[]{String.class, nbtBase},
+            getCompound = Reflect.handle(compoundClass, false, compoundClass, key, "func_74775_l", "getCompoundTag");
+            setTag = Reflect.handle(compoundClass, false, void.class, new Class<?>[]{String.class, nbtBase},
                 "func_74782_a", "setTag");
-            hasKey = Reflect.method(compoundClass, false, boolean.class, new Class<?>[]{String.class},
-                "func_74764_b", "hasKey");
-            getString = Reflect.method(compoundClass, false, String.class, new Class<?>[]{String.class},
-                "func_74779_i", "getString");
-            setString = Reflect.method(compoundClass, false, void.class, new Class<?>[]{String.class, String.class},
+            hasKey = Reflect.handle(compoundClass, false, boolean.class, key, "func_74764_b", "hasKey");
+            getString = Reflect.handle(compoundClass, false, String.class, key, "func_74779_i", "getString");
+            setString = Reflect.handle(compoundClass, false, void.class, new Class<?>[]{String.class, String.class},
                 "func_74778_a", "setString");
-            getLong = Reflect.method(compoundClass, false, long.class, new Class<?>[]{String.class},
-                "func_74763_f", "getLong");
-            setLong = Reflect.method(compoundClass, false, void.class, new Class<?>[]{String.class, long.class},
+            getLong = Reflect.handle(compoundClass, false, long.class, key, "func_74763_f", "getLong");
+            setLong = Reflect.handle(compoundClass, false, void.class, new Class<?>[]{String.class, long.class},
                 "func_74772_a", "setLong");
-            removeTag = Reflect.method(compoundClass, false, void.class, new Class<?>[]{String.class},
-                "func_82580_o", "removeTag");
             // Added by Forge, so it keeps its readable name on every server; null on a plain CraftBukkit.
-            getEntityData = Reflect.optionalMethod(entityClass, "getEntityData");
-        } catch (ClassNotFoundException | NoSuchMethodException e) {
+            var entityData = Reflect.optionalMethod(entityClass, "getEntityData");
+            getEntityData = entityData == null ? null : Reflect.generic(entityData);
+        } catch (ReflectiveOperationException e) {
             throw new NmsException("classe ou método do servidor não encontrado: " + e.getMessage(), e);
         }
     }
 
     public static Nms load() throws NmsException {
-        Nms nms = new Nms();
+        var nms = new Nms();
         nms.selfTest();
         return nms;
     }
 
-    /** Round-trips a stone with a custom NBT through every method, so a wrong resolution shows up at startup. */
+    /** Round-trips an item and an NBT compound through every handle, so a wrong resolution shows up at startup. */
     private void selfTest() throws NmsException {
-        ItemStack stone = new ItemStack(org.bukkit.Material.STONE, 7);
-        String encoded = encodeItem(stone);
-        ItemStack back = decodeItem(encoded);
-        if (back == null || back.getType() != org.bukkit.Material.STONE || back.getAmount() != 7) {
+        ItemStack back = decodeItem(encodeItem(new ItemStack(Material.STONE, 7)));
+        if (back == null || back.getType() != Material.STONE || back.getAmount() != 7) {
             throw new NmsException("o teste de ida e volta de um item falhou (" + back + ")");
         }
         Object tag = newCompound();
@@ -121,84 +114,127 @@ public final class Nms {
 
     /** The item as {@code n1:<base64 gzip NBT>}, or null for an empty slot. */
     public String encodeItem(ItemStack item) throws NmsException {
-        if (item == null || item.getType() == org.bukkit.Material.AIR || item.getAmount() <= 0) {
+        if (item == null || item.getType() == Material.AIR || item.getAmount() <= 0) {
             return null;
         }
-        Object nms = invoke(asNmsCopy, null, item);
-        if (nms == null) {
-            return null;
+        try {
+            Object nms = (Object) asNmsCopy.invokeExact((Object) item);
+            if (nms == null) {
+                return null;
+            }
+            Object tag = (Object) writeItem.invokeExact(nms, newCompound());
+            return PREFIX + toBase64(tag);
+        } catch (NmsException e) {
+            throw e;
+        } catch (Throwable t) {
+            throw failure("codificar item", t);
         }
-        Object tag = invoke(writeItem, nms, newCompound());
-        return PREFIX + toBase64(tag);
     }
 
     /** The item, or null when the server does not know it any more (its mod was removed). */
     public ItemStack decodeItem(String encoded) throws NmsException {
-        Object tag = fromBase64(stripPrefix(encoded));
-        Object nms = invoke(loadItem, null, tag);
-        return nms == null ? null : (ItemStack) invoke(asCraftMirror, null, nms);
+        Object tag = fromBase64(encoded);
+        try {
+            Object nms = (Object) loadItem.invokeExact(tag);
+            return nms == null ? null : (ItemStack) (Object) asCraftMirror.invokeExact(nms);
+        } catch (Throwable t) {
+            throw failure("decodificar item", t);
+        }
     }
 
     // ---- NBT ----
 
     public Object newCompound() throws NmsException {
         try {
-            return newCompound.newInstance();
-        } catch (ReflectiveOperationException e) {
-            throw new NmsException("não foi possível criar um NBTTagCompound", e);
+            return (Object) newCompound.invokeExact();
+        } catch (Throwable t) {
+            throw failure("criar NBTTagCompound", t);
         }
     }
 
-    public boolean isCompound(Object o) {
-        return compoundClass.isInstance(o);
+    public Class<?> compoundClass() {
+        return compoundClass;
     }
 
     public String toBase64(Object compound) throws NmsException {
-        ByteArrayOutputStream out = new ByteArrayOutputStream(256);
-        invoke(writeCompressed, null, compound, out);
+        var out = new ByteArrayOutputStream(256);
+        try {
+            Object ignored = (Object) writeCompressed.invokeExact(compound, (Object) out);
+        } catch (Throwable t) {
+            throw failure("gravar NBT", t);
+        }
         return Base64.getEncoder().encodeToString(out.toByteArray());
     }
 
-    public Object fromBase64(String base64) throws NmsException {
+    public Object fromBase64(String encoded) throws NmsException {
+        String base64 = encoded.startsWith(PREFIX) ? encoded.substring(PREFIX.length()) : encoded;
         byte[] bytes;
         try {
-            bytes = Base64.getDecoder().decode(stripPrefix(base64));
+            bytes = Base64.getDecoder().decode(base64);
         } catch (IllegalArgumentException e) {
             throw new NmsException("Base64 inválido", e);
         }
-        return invoke(readCompressed, null, new ByteArrayInputStream(bytes));
+        try {
+            return (Object) readCompressed.invokeExact((Object) new ByteArrayInputStream(bytes));
+        } catch (Throwable t) {
+            throw failure("ler NBT", t);
+        }
     }
 
     public Object getCompound(Object compound, String key) throws NmsException {
-        return invoke(getCompound, compound, key);
+        try {
+            return (Object) getCompound.invokeExact(compound, (Object) key);
+        } catch (Throwable t) {
+            throw failure("getCompoundTag", t);
+        }
     }
 
     public void setTag(Object compound, String key, Object value) throws NmsException {
-        invoke(setTag, compound, key, value);
+        try {
+            Object ignored = (Object) setTag.invokeExact(compound, (Object) key, value);
+        } catch (Throwable t) {
+            throw failure("setTag", t);
+        }
     }
 
     public boolean hasKey(Object compound, String key) throws NmsException {
-        return (Boolean) invoke(hasKey, compound, key);
+        try {
+            return (Boolean) (Object) hasKey.invokeExact(compound, (Object) key);
+        } catch (Throwable t) {
+            throw failure("hasKey", t);
+        }
     }
 
     public String getString(Object compound, String key) throws NmsException {
-        return (String) invoke(getString, compound, key);
+        try {
+            return (String) (Object) getString.invokeExact(compound, (Object) key);
+        } catch (Throwable t) {
+            throw failure("getString", t);
+        }
     }
 
     public void setString(Object compound, String key, String value) throws NmsException {
-        invoke(setString, compound, key, value);
+        try {
+            Object ignored = (Object) setString.invokeExact(compound, (Object) key, (Object) value);
+        } catch (Throwable t) {
+            throw failure("setString", t);
+        }
     }
 
     public long getLong(Object compound, String key) throws NmsException {
-        return (Long) invoke(getLong, compound, key);
+        try {
+            return (Long) (Object) getLong.invokeExact(compound, (Object) key);
+        } catch (Throwable t) {
+            throw failure("getLong", t);
+        }
     }
 
     public void setLong(Object compound, String key, long value) throws NmsException {
-        invoke(setLong, compound, key, value);
-    }
-
-    public void removeTag(Object compound, String key) throws NmsException {
-        invoke(removeTag, compound, key);
+        try {
+            Object ignored = (Object) setLong.invokeExact(compound, (Object) key, (Object) value);
+        } catch (Throwable t) {
+            throw failure("setLong", t);
+        }
     }
 
     // ---- entities ----
@@ -221,7 +257,12 @@ public final class Nms {
         if (getEntityData == null) {
             throw new NmsException("este servidor não tem Forge (getEntityData)");
         }
-        return invoke(getEntityData, handle(player));
+        Object entity = handle(player);
+        try {
+            return (Object) getEntityData.invokeExact(entity);
+        } catch (Throwable t) {
+            throw failure("getEntityData", t);
+        }
     }
 
     public Class<?> entityClass() {
@@ -236,18 +277,10 @@ public final class Nms {
         return craftPackage;
     }
 
-    static Object invoke(Method method, Object target, Object... args) throws NmsException {
-        try {
-            return method.invoke(target, args);
-        } catch (InvocationTargetException e) {
-            Throwable cause = e.getCause() == null ? e : e.getCause();
-            throw new NmsException(method.getName() + " falhou: " + cause, cause);
-        } catch (IllegalAccessException | IllegalArgumentException e) {
-            throw new NmsException(method.getName() + " não pôde ser chamado: " + e, e);
+    private static NmsException failure(String what, Throwable cause) {
+        if (cause instanceof Error error && !(cause instanceof LinkageError)) {
+            throw error; // OutOfMemoryError and friends are not ours to swallow
         }
-    }
-
-    private static String stripPrefix(String encoded) {
-        return encoded.startsWith(PREFIX) ? encoded.substring(PREFIX.length()) : encoded;
+        return new NmsException(what + " falhou: " + cause, cause);
     }
 }

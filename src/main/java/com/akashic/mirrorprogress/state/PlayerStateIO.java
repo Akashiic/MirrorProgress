@@ -264,14 +264,7 @@ public final class PlayerStateIO {
     }
 
     /** Items dropped at the player's feet for lack of room, and items of missing mods kept in the file. */
-    public static final class ApplyResult {
-        public final int dropped;
-        public final int orphans;
-
-        ApplyResult(int dropped, int orphans) {
-            this.dropped = dropped;
-            this.orphans = orphans;
-        }
+    public record ApplyResult(int dropped, int orphans) {
     }
 
     /** Deprecated in Bukkit as "not meant for plugins", but it is the only way to resync the client in 1.7.10. */

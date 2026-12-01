@@ -134,7 +134,7 @@ public final class ProfileStore {
 
     private Profile readFile(Path file, String group, UUID player) throws ProfileException {
         try {
-            Profile profile = ProfileYaml.read(new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
+            Profile profile = ProfileYaml.read(Files.readString(file, StandardCharsets.UTF_8));
             if (!player.equals(profile.player) || !group.equals(profile.group)) {
                 throw new ProfileException(file, "o arquivo é de " + profile.player + "/" + profile.group
                     + ", não de " + player + "/" + group);

@@ -12,7 +12,6 @@ import com.akashic.mirrorprogress.nms.Nms;
 import com.akashic.mirrorprogress.nms.NmsException;
 import com.akashic.mirrorprogress.profile.ProfileStore;
 import com.akashic.mirrorprogress.state.LiveMarker;
-import com.akashic.mirrorprogress.state.LiveMarkers;
 import com.akashic.mirrorprogress.state.PlayerStateIO;
 import com.akashic.mirrorprogress.swap.SwapEngine;
 import com.akashic.mirrorprogress.swap.SwapJournal;
@@ -64,7 +63,7 @@ public final class MirrorProgressPlugin extends JavaPlugin {
 
         if (settings != null && nms != null) {
             mods.rebuild(nms, settings);
-            LiveMarker marker = LiveMarkers.create(nms, getDataFolder().toPath());
+            LiveMarker marker = LiveMarker.create(nms, getDataFolder().toPath());
             engine = new SwapEngine(this, new PlayerStateIO(nms), store, marker, journal);
             if (!nms.hasForgeEntityData()) {
                 getLogger().warning("Servidor sem Forge: o marcador de grupo fica num arquivo separado e a proteção"
@@ -123,7 +122,7 @@ public final class MirrorProgressPlugin extends JavaPlugin {
         if (nms != null) {
             mods.rebuild(nms, fresh);
             if (engine == null) {
-                engine = new SwapEngine(this, new PlayerStateIO(nms), store, LiveMarkers.create(nms,
+                engine = new SwapEngine(this, new PlayerStateIO(nms), store, LiveMarker.create(nms,
                     getDataFolder().toPath()), journal);
             }
         }

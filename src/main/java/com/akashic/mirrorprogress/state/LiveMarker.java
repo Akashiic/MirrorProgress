@@ -21,11 +21,8 @@ import org.bukkit.entity.Player;
  *
  * <p>Without Forge, a small file per player is used instead, which cannot be written in the same instant as the
  * .dat: the plugin warns about it at startup.
- *
- * <p>(No static methods on this interface: the remapper of older hybrids, KCauldron and Thermos, cannot load a
- * class that calls one. {@link LiveMarkers} builds the right implementation.)
  */
-public interface LiveMarker {
+public sealed interface LiveMarker permits LiveMarker.Forge, LiveMarker.FileBased {
 
     /** The group of the live items, or null if the player was never marked. */
     String read(Player player) throws Exception;
@@ -34,14 +31,13 @@ public interface LiveMarker {
 
     String describe();
 
-    final class Forge implements LiveMarker {
+    static LiveMarker create(Nms nms, Path dataFolder) {
+        return nms.hasForgeEntityData() ? new Forge(nms) : new FileBased(dataFolder.resolve("marcadores"));
+    }
+
+    record Forge(Nms nms) implements LiveMarker {
         private static final String PERSISTED = "PlayerPersisted";
         private static final String KEY = "MirrorProgress";
-        private final Nms nms;
-
-        Forge(Nms nms) {
-            this.nms = nms;
-        }
 
         @Override
         public String read(Player player) throws NmsException {
@@ -72,20 +68,14 @@ public interface LiveMarker {
         }
     }
 
-    final class FileBased implements LiveMarker {
-        private final Path folder;
-
-        FileBased(Path folder) {
-            this.folder = folder;
-        }
-
+    record FileBased(Path folder) implements LiveMarker {
         @Override
         public String read(Player player) throws IOException {
             Path file = folder.resolve(player.getUniqueId() + ".txt");
             if (!Files.isRegularFile(file)) {
                 return null;
             }
-            String group = new String(Files.readAllBytes(file), StandardCharsets.UTF_8).trim();
+            String group = Files.readString(file, StandardCharsets.UTF_8).strip();
             return group.isEmpty() ? null : group;
         }
 

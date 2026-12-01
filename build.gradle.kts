@@ -26,11 +26,15 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
+java {
+    toolchain.languageVersion.set(JavaLanguageVersion.of(21))
+}
+
 tasks.withType<JavaCompile>().configureEach {
-    // Java 8 bytecode: runs on the production Crucible (Java 21) and on any 1.7.10 hybrid still on Java 8.
-    options.release.set(8)
+    // The production Crucible runs Java 21 (HoshiekyBlock already ships Java 21 bytecode there).
+    options.release.set(21)
     options.encoding = "UTF-8"
-    options.compilerArgs.addAll(listOf("-Xlint:all", "-Xlint:-processing", "-Xlint:-options", "-Werror"))
+    options.compilerArgs.addAll(listOf("-Xlint:all", "-Xlint:-processing", "-Werror"))
 }
 
 tasks.processResources {

@@ -1,6 +1,6 @@
 # MirrorProgress
 
-**Progresso separado por grupo de mundos** para o Crucible 1.7.10 (e qualquer híbrido 1.7.10: Thermos, KCauldron).
+**Progresso separado por grupo de mundos** para o Crucible 1.7.10 com Java 21.
 
 O jogador tem um progresso no mundo principal e outro, totalmente separado, no SkyBlock (ou em qualquer outro modo
 de jogo). Ao passar de um grupo para o outro, o progresso de onde ele saiu é guardado e o de onde ele chegou é
@@ -37,9 +37,10 @@ contrário:
 - **Na dúvida, bloqueia.** Se algo estiver errado (config quebrada, servidor diferente), ninguém passa de um grupo
   para outro até resolver. Melhor bloquear do que perder item.
 
-Testado num servidor 1.7.10 de verdade com bots: troca de ida e volta, itens com NBT, XP, efeitos, entrar direto em
-outro grupo, morte com renascimento em outro grupo, 10 trocas seguidas e **`kill -9` no servidor logo depois de uma
-troca** — nada sumiu e nada duplicou. (O Baubles e os dados de mods ainda não foram testados com esses mods
+Testado com bots no **mesmo Crucible da produção** (staging-67b5303, Java 21) junto com o **HoshiekyBlock** e o
+Multiverse: troca de ida e volta, itens com NBT, XP, efeitos, entrar direto em outro grupo, morte com renascimento em
+outro grupo, 10 trocas seguidas, `/ilha criar` e `/ilha casa`, e **`kill -9` no servidor logo depois de uma troca** —
+nada sumiu e nada duplicou. (O Baubles e os dados de mods ainda não foram testados com esses mods
 instalados: use o `/mp diagnostico ... testar` antes de ligar.)
 
 ## 🚀 Instalação
@@ -118,7 +119,8 @@ console diz qual id tirar da lista.
 ./gradlew build
 ```
 
-Java 8 de bytecode (roda no Crucible com Java 21 e em híbridos com Java 8). O jar sai em `build/libs/`.
+Java 21 (o mesmo do Crucible de produção): records, sealed interfaces, switch moderno, `MethodHandle` no acesso
+ao servidor e virtual thread no registro de trocas. O jar sai em `build/libs/`.
 `scripts/teste-servidor/` tem o bot e o roteiro do teste num servidor de verdade.
 
 ```

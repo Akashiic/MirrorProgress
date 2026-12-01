@@ -2,7 +2,7 @@ package com.akashic.mirrorprogress.profile;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -25,7 +25,7 @@ public final class Profile {
     public long savedAt;
 
     /** Which parts were captured; a part missing here is left untouched when the profile is applied. */
-    public final Set<Part> parts = new LinkedHashSet<>();
+    public final Set<Part> parts = EnumSet.noneOf(Part.class);
 
     public final Map<Integer, String> inventory = new LinkedHashMap<>();
     public final Map<Integer, String> armor = new LinkedHashMap<>();

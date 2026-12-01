@@ -20,11 +20,9 @@ public final class SwapJournal {
 
     private final Path folder;
     private final Logger logger;
-    private final ExecutorService writer = Executors.newSingleThreadExecutor(r -> {
-        Thread thread = new Thread(r, "MirrorProgress-registro");
-        thread.setDaemon(true);
-        return thread;
-    });
+    /** One virtual thread, so lines keep their order and a slow disk never blocks a platform thread. */
+    private final ExecutorService writer =
+        Executors.newSingleThreadExecutor(Thread.ofVirtual().name("MirrorProgress-registro").factory());
     private volatile boolean enabled;
 
     public SwapJournal(Path dataFolder, Logger logger, boolean enabled) {

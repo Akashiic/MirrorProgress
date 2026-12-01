@@ -10,7 +10,6 @@ import com.akashic.mirrorprogress.profile.ProfileStore;
 import com.akashic.mirrorprogress.state.LiveMarker;
 import com.akashic.mirrorprogress.state.PlayerStateIO;
 import java.io.IOException;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -167,8 +166,7 @@ public final class SwapEngine {
             return;
         }
 
-        List<ItemStack> loose = parts.contains(Part.INVENTORY) ? io.takeLooseItems(player)
-            : Collections.<ItemStack>emptyList();
+        List<ItemStack> loose = parts.contains(Part.INVENTORY) ? io.takeLooseItems(player) : List.of();
 
         Profile leaving;
         try {
@@ -220,7 +218,7 @@ public final class SwapEngine {
         live.put(player.getUniqueId(), target.id());
         lastSafe.put(player.getUniqueId(), player.getLocation());
 
-        if (result.orphans > 0) {
+        if (result.orphans() > 0) {
             try {
                 store.save(arriving); // keeps the orphan items of missing mods in the file
             } catch (IOException e) {
@@ -237,12 +235,12 @@ public final class SwapEngine {
             plugin.messages().notify(player, settings.notifyInActionBar,
                 arriving == null ? "troca.primeira-vez" : "troca.carregado", "grupo", target.displayName());
         }
-        if (result.dropped > 0) {
-            plugin.messages().send(player, "troca.itens-no-chao", "quantidade", result.dropped);
+        if (result.dropped() > 0) {
+            plugin.messages().send(player, "troca.itens-no-chao", "quantidade", result.dropped());
         }
-        if (result.orphans > 0) {
-            plugin.messages().send(player, "troca.orfaos", "quantidade", result.orphans);
-            plugin.getLogger().warning(player.getName() + " tem " + result.orphans + " item(ns) de mods ausentes em "
+        if (result.orphans() > 0) {
+            plugin.messages().send(player, "troca.orfaos", "quantidade", result.orphans());
+            plugin.getLogger().warning(player.getName() + " tem " + result.orphans() + " item(ns) de mods ausentes em "
                 + target.id() + "; ficaram guardados no perfil (orfaos)");
         }
     }
@@ -323,8 +321,7 @@ public final class SwapEngine {
                 throw e;
             }
             // The file must not keep the replacement as if it were a departure snapshot.
-            store.save(io.capture(player, replacement.group, settings.parts,
-                Collections.<ItemStack>emptyList(), mods));
+            store.save(io.capture(player, replacement.group, settings.parts, List.of(), mods));
             journal.log(describe(player) + " | perfil de " + replacement.group + " restaurado por um admin");
         } finally {
             busy.remove(player.getUniqueId());

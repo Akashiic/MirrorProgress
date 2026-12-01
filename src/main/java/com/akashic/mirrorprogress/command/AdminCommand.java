@@ -5,18 +5,18 @@ import com.akashic.mirrorprogress.config.Settings;
 import com.akashic.mirrorprogress.group.WorldGroup;
 import com.akashic.mirrorprogress.mods.ExtendedPropertiesProvider;
 import com.akashic.mirrorprogress.mods.ModDataProvider;
+import com.akashic.mirrorprogress.profile.Part;
 import com.akashic.mirrorprogress.profile.Profile;
 import com.akashic.mirrorprogress.profile.ProfileStore;
 import java.nio.file.Path;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.OfflinePlayer;
@@ -35,7 +35,7 @@ import org.bukkit.inventory.ItemStack;
 public final class AdminCommand implements TabExecutor {
 
     private static final List<String> SUBCOMMANDS =
-        Arrays.asList("status", "info", "ver", "diagnostico", "backups", "restaurar", "recarregar");
+        List.of("status", "info", "ver", "diagnostico", "backups", "restaurar", "recarregar");
 
     private final MirrorProgressPlugin plugin;
 
@@ -52,34 +52,21 @@ public final class AdminCommand implements TabExecutor {
         String sub = args.length == 0 ? "status" : args[0].toLowerCase(Locale.ROOT);
         try {
             switch (sub) {
-                case "status":
-                    status(sender);
-                    break;
-                case "info":
-                    info(sender, args);
-                    break;
-                case "ver":
-                    view(sender, args);
-                    break;
-                case "diagnostico":
-                    diagnose(sender, args);
-                    break;
-                case "backups":
-                    backups(sender, args);
-                    break;
-                case "restaurar":
-                    restore(sender, args);
-                    break;
-                case "recarregar":
+                case "status" -> status(sender);
+                case "info" -> info(sender, args);
+                case "ver" -> view(sender, args);
+                case "diagnostico" -> diagnose(sender, args);
+                case "backups" -> backups(sender, args);
+                case "restaurar" -> restore(sender, args);
+                case "recarregar" -> {
                     String error = plugin.reload();
                     if (error == null) {
                         plugin.messages().send(sender, "comando.recarregado");
                     } else {
                         plugin.messages().send(sender, "comando.recarregar-erro", "erro", error);
                     }
-                    break;
-                default:
-                    help(sender, label);
+                }
+                default -> help(sender, label);
             }
         } catch (Exception e) {
             sender.sendMessage(ChatColor.RED + "Erro: " + e.getMessage());
@@ -127,16 +114,9 @@ public final class AdminCommand implements TabExecutor {
                 + (group == settings.groups.defaultGroup() ? " &8[padrão]" : "")
                 + " &7- " + online + " online - mundos: &f" + (worlds.isEmpty() ? "nenhum carregado" : String.join(", ", worlds)));
         }
-        List<String> parts = new ArrayList<>();
-        for (com.akashic.mirrorprogress.profile.Part part : settings.parts) {
-            parts.add(part.key());
-        }
-        line(s, "&7Separado por grupo: &f" + String.join(", ", parts));
-        List<String> mods = new ArrayList<>();
-        for (ModDataProvider mod : plugin.mods().active()) {
-            mods.add(mod.describe());
-        }
-        line(s, "&7Mods: &f" + (mods.isEmpty() ? "nenhum" : String.join("; ", mods)));
+        line(s, "&7Separado por grupo: &f" + settings.parts.stream().map(Part::key).collect(Collectors.joining(", ")));
+        String mods = plugin.mods().active().stream().map(ModDataProvider::describe).collect(Collectors.joining("; "));
+        line(s, "&7Mods: &f" + (mods.isEmpty() ? "nenhum" : mods));
     }
 
     private void info(CommandSender s, String[] args) {
@@ -170,7 +150,7 @@ public final class AdminCommand implements TabExecutor {
 
     private void view(CommandSender s, String[] args) throws Exception {
         require(args, 3, "ver <jogador> <grupo> [bau]");
-        if (!(s instanceof Player)) {
+        if (!(s instanceof Player viewer)) {
             throw new IllegalArgumentException("só dentro do jogo");
         }
         if (plugin.nms() == null) {
@@ -183,7 +163,7 @@ public final class AdminCommand implements TabExecutor {
             && group.equals(plugin.engine().liveGroup(target.getUniqueId()))) {
             Player live = target.getPlayer();
             line(s, "&7" + target.getName() + " está jogando com esse progresso agora: mostrando o inventário real.");
-            ((Player) s).openInventory(chest ? live.getEnderChest() : live.getInventory());
+            viewer.openInventory(chest ? live.getEnderChest() : live.getInventory());
             return;
         }
         Profile p = plugin.store().load(group, target.getUniqueId());
@@ -205,7 +185,7 @@ public final class AdminCommand implements TabExecutor {
                 }
             }
         }
-        ((Player) s).openInventory(view);
+        viewer.openInventory(view);
     }
 
     private void fill(Inventory view, Map<Integer, String> slots, int offset) throws Exception {
@@ -235,8 +215,7 @@ public final class AdminCommand implements TabExecutor {
             boolean chosen = extended.configuredIds().contains(id);
             String result = "";
             if (test) {
-                String problem = extended.dryRun(target, id);
-                result = problem == null ? " &a✔ seguro" : " &c✖ " + problem;
+                result = extended.dryRun(target, id).map(problem -> " &c✖ " + problem).orElse(" &a✔ seguro");
             }
             line(s, " &7- &f" + id + (chosen ? " &b[separado por grupo]" : "") + result);
         }
@@ -333,7 +312,7 @@ public final class AdminCommand implements TabExecutor {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (!sender.hasPermission("mirrorprogress.admin")) {
-            return Collections.emptyList();
+            return List.of();
         }
         List<String> options = new ArrayList<>();
         if (args.length == 1) {
@@ -342,7 +321,7 @@ public final class AdminCommand implements TabExecutor {
             for (Player p : Bukkit.getOnlinePlayers()) {
                 options.add(p.getName());
             }
-        } else if (args.length == 3 && Arrays.asList("ver", "backups", "restaurar").contains(args[0].toLowerCase(Locale.ROOT))
+        } else if (args.length == 3 && List.of("ver", "backups", "restaurar").contains(args[0].toLowerCase(Locale.ROOT))
             && plugin.settings() != null) {
             for (WorldGroup group : plugin.settings().groups.groups()) {
                 options.add(group.id());
@@ -353,12 +332,6 @@ public final class AdminCommand implements TabExecutor {
             options.add("bau");
         }
         String prefix = args[args.length - 1].toLowerCase(Locale.ROOT);
-        List<String> matches = new ArrayList<>();
-        for (String option : options) {
-            if (option.toLowerCase(Locale.ROOT).startsWith(prefix)) {
-                matches.add(option);
-            }
-        }
-        return matches;
+        return options.stream().filter(option -> option.toLowerCase(Locale.ROOT).startsWith(prefix)).toList();
     }
 }

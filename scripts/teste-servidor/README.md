@@ -1,23 +1,29 @@
 # Teste num servidor de verdade
 
-Um bot entra num servidor 1.7.10 híbrido com o MirrorProgress e o Multiverse, passa de um grupo para o outro, e o
+Um bot entra no Crucible com o MirrorProgress, o HoshiekyBlock e o Multiverse, passa de um grupo para o outro, e o
 roteiro confere pelo que o servidor manda ao cliente que cada grupo tem o seu progresso.
 
 | Arquivo | O que faz |
 |---|---|
-| `cenario.js` | Ida e volta padrão ↔ skyblock (inventário, espada com nome/encantamento, XP, efeitos); entrar direto em outro grupo (o mundo do skyblock descarregado); morrer no skyblock e renascer no padrão; 10 trocas seguidas. |
+| `cenario.js` | Ida e volta padrão ↔ skyblock (inventário, espada com nome/encantamento, XP, efeitos); entrar direto em outro grupo (o mundo do skyblock descarregado); morrer no skyblock e renascer no padrão; 10 trocas seguidas; `/ilha criar` e `/ilha casa` (se o HoshiekyBlock estiver no servidor). |
 | `cenario-crash.js` | `antes`: prepara, desliga o salvamento e troca de grupo. Mate o servidor com `kill -9`, ligue de novo, e `depois` confere que nada sumiu nem duplicou. |
 | `rcon.py` | Cliente RCON sem dependências (os roteiros mandam comandos ao servidor por ele). |
 | `fml.js` | O aperto de mão FML (Forge 1.7.10) que o servidor exige do cliente (do HoshiekyBlock). |
 
-## Montando o servidor
+## Montando o servidor (o mesmo Crucible da produção, Java 21)
 
-Foi usado o KCauldron 1.7.10-1614 (mesma família do Crucible) com Java 8; no Crucible de produção funciona igual.
-
-1. O jar do servidor, `eula=true`, e no `server.properties`: `online-mode=false`, `server-port=25599`,
-   `enable-rcon=true`, `rcon.port=25598`, `rcon.password=teste123`.
-2. Em `plugins/`: `Multiverse-Core` e o `MirrorProgress`.
-3. Crie o mundo do skyblock: `mv create hoshieky_ilhas normal -t FLAT`; e deixe em paz: `difficulty 0`.
+1. `server.jar` = `Crucible-1.7.10-staging-67b5303-dev-262-server.jar` (release `staging-67b5303` do CrucibleMC).
+2. Em `mods/`: `lwjgl3ify` e `+unimixins-all` (Modrinth). O `java9args.txt` vem do repositório do lwjgl3ify.
+3. Em `plugins/`: `Multiverse-Core` 2.5, `HoshiekyBlock` e `MirrorProgress`.
+4. `eula=true`, e no `server.properties`: `online-mode=false`, `server-port=25599`, `allow-flight=true` (o bot não
+   simula física e cai no void), `enable-rcon=true`, `rcon.port=25598`, `rcon.password=teste123`.
+5. Na primeira vez o Crucible baixa as bibliotecas; três vêm de `github.com/juanmuscaria/maven/raw/...` e, se essa
+   URL for bloqueada, baixe de `raw.githubusercontent.com/juanmuscaria/maven/master/` (o `server-1.7.10.jar` e o
+   `KImagine` ficam em `ThermosLibs/`) e grave ao lado de cada jar um `.md5` com o hash.
+6. Ligue com a entrada do console parada (sem ela o console repete "Unknown command" até o watchdog derrubar):
+   ```bash
+   tail -f /dev/null | java -Xmx2G -Djava.security.manager=allow @java9args.txt -jar server.jar nogui
+   ```
 
 ## Rodando
 
@@ -33,7 +39,7 @@ node cenario.js cenario.log
 node cenario-crash.js antes
 ```
 
-(mate o servidor com `kill -9`, ligue de novo)
+(mate o processo java do servidor com `kill -9`, ligue de novo)
 
 ```bash
 node cenario-crash.js depois

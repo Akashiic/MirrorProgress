@@ -22,9 +22,12 @@ HoshiekyBlock (`hoshieky_ilhas` world = group `skyblock`).
   `CompressedStreamTools`), Base64 in YAML. Bukkit's 1.7.10 YAML serialization drops mod NBT: never use it.
   Members are found by SRG name, then MCP name, then unique signature (`nms/Reflect`); `Nms.load()` self-tests and,
   if anything fails, the plugin enters safe mode (no engine; cross-group teleports cancelled).
-* **Bytecode limits found on a real KCauldron** (older hybrids' plugin remapper runs an old ASM visitor): no enums
-  (javac 21 writes `MethodParameters` into them → `Part` is a class with constants) and no static methods on
-  interfaces (→ `LiveMarkers` factory). `BytecodeCompatibilityTest` enforces both. Bytecode target is Java 8.
+* **Java 21 only**, as the owner asked (production Crucible runs Java 21; HoshiekyBlock ships Java 21 too). Records,
+  sealed interfaces, enums, switch expressions are all fine on Crucible's remapper (verified on staging-67b5303).
+  Older hybrids (KCauldron/Thermos on Java 8) are not a target: their remapper rejects enums/records
+  (`MethodParameters`) and static interface methods.
+* Server internals are called through `MethodHandle`s adapted to all-`Object` signatures (`nms/Reflect#generic`) and
+  invoked with `invokeExact`; keep the casts `(Object)` exactly as written or `invokeExact` throws.
 * Cauldron-family servers name the Nether/End `DIM-1`/`DIM1` and Multiverse worlds also get a dimension id; an
   unlisted world falls into `grupo-padrao`. Respawn in a Multiverse world stays in that world unless
   `respawnWorld` is set.
@@ -39,8 +42,9 @@ HoshiekyBlock (`hoshieky_ilhas` world = group `skyblock`).
 * `./gradlew build` (JUnit: groups, profile YAML, atomic store/backups/corruption fallback, config, bytecode guard).
   Maven Central sometimes answers 429: retry.
 * `scripts/teste-servidor/`: RCON client, a minecraft-protocol bot (FML handshake from HoshiekyBlock) and two
-  scenarios run against a real 1.7.10 hybrid (KCauldron 1614 + Multiverse 2.5 on Java 8 was used): `cenario.js`
-  (round trips, NBT, XP, effects, join into another group, cross-group respawn, rapid swaps) and
-  `cenario-crash.js` (kill -9 right after a swap). Its README explains the server setup.
+  scenarios run against the production Crucible build (staging-67b5303 dev-262, Java 21, lwjgl3ify + unimixins,
+  Multiverse 2.5, HoshiekyBlock): `cenario.js` (round trips, NBT, XP, effects, join into another group, cross-group
+  respawn, rapid swaps, `/ilha criar` and `/ilha casa`) and `cenario-crash.js` (kill -9 right after a swap). Its
+  README explains the server setup (blocked library URLs, java9args, `-Djava.security.manager=allow`, an idle stdin).
 * Bots must send a movement packet every tick (`flying`), or the 1.7.10 server never ticks the player (effects,
   damage).

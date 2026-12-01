@@ -5,7 +5,7 @@ import com.akashic.mirrorprogress.group.WorldGroup;
 import com.akashic.mirrorprogress.profile.Part;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedHashSet;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import org.bukkit.configuration.ConfigurationSection;
@@ -47,7 +47,7 @@ public final class Settings {
             throw new IllegalArgumentException("o grupo-inicial '" + initialGroup + "' não está em 'grupos'");
         }
 
-        Set<Part> enabled = new LinkedHashSet<>();
+        Set<Part> enabled = EnumSet.noneOf(Part.class);
         for (Part part : Part.values()) {
             if (config.getBoolean("separar." + part.key(), part.defaultOn())) {
                 enabled.add(part);
@@ -59,7 +59,7 @@ public final class Settings {
         }
 
         baubles = config.getBoolean("mods.baubles", true);
-        extendedProperties = Collections.unmodifiableList(config.getStringList("mods.propriedades-estendidas"));
+        extendedProperties = List.copyOf(config.getStringList("mods.propriedades-estendidas"));
         backupsPerProfile = Math.max(1, config.getInt("seguranca.backups-por-perfil", 15));
         watchdogTicks = Math.max(1, config.getInt("seguranca.verificacao-ticks", 1));
         journal = config.getBoolean("seguranca.registro-de-trocas", true);

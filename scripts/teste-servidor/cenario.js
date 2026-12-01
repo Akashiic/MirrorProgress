@@ -2,7 +2,7 @@
 // Um bot (Hoshi) passa entre o grupo "padrao" (world) e o "skyblock" (hoshieky_ilhas) e o script confere, pelo
 // que o servidor manda ao cliente, que cada grupo tem o seu inventário, XP e efeitos, sem perder nem duplicar nada.
 //
-//   node cenario.js [cenario.log]          (o servidor precisa de RCON; veja README.md)
+//   node cenario.js [cenario.log]          (o servidor precisa de RCON e allow-flight; veja README.md)
 const mc = require('minecraft-protocol');
 const fml = require('./fml');
 const fs = require('fs');
@@ -125,6 +125,21 @@ const connect = async name => { const c = bot(name); await wait(5000); return c;
   rcon('mv tp Hoshi world');
   await wait(3000);
   check(count(A, ID.DIAMOND) === 64 && count(A, ID.APPLE) === 0, `no padrão: 64 diamantes, nenhuma maçã (${count(A, ID.DIAMOND)} / ${count(A, ID.APPLE)})`);
+
+  if (rcon('plugins').includes('HoshiekyBlock')) {
+    log('--- 7. HoshiekyBlock: /ilha criar leva para o skyblock e troca o progresso');
+    A.write('chat', { message: '/ilha criar' });
+    await wait(15000);
+    check(count(A, ID.APPLE) === 7 && count(A, ID.DIAMOND) === 0, `na ilha nova: o progresso do skyblock (${count(A, ID.APPLE)} maçãs, ${count(A, ID.DIAMOND)} diamantes)`);
+    rcon('mv tp Hoshi world');
+    await wait(3000);
+    check(count(A, ID.DIAMOND) === 64 && count(A, ID.APPLE) === 0, `de volta ao padrão (${count(A, ID.DIAMOND)} diamantes)`);
+    A.write('chat', { message: '/ilha casa' });
+    await wait(9000);
+    check(count(A, ID.APPLE) === 7 && count(A, ID.DIAMOND) === 0, `/ilha casa: o progresso do skyblock de novo (${count(A, ID.APPLE)} maçãs)`);
+    rcon('mv tp Hoshi world');
+    await wait(3000);
+  }
 
   rcon('mp info Hoshi');
   A.end();
