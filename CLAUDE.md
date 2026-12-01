@@ -43,7 +43,7 @@ HoshiekyBlock (`hoshieky_ilhas` world = group `skyblock`).
 
 ## Build and test
 
-* `./gradlew build` (JUnit: groups, profile YAML, atomic store/backups/corruption fallback, config, bytecode guard).
+* `./gradlew build` (JUnit: groups, profile YAML, atomic store/backups/live backups/corruption fallback, config).
   Maven Central sometimes answers 429: retry.
 * `scripts/teste-servidor/`: RCON client, a minecraft-protocol bot (FML handshake from HoshiekyBlock) and two
   scenarios run against the production Crucible build (staging-67b5303 dev-262, Java 21, lwjgl3ify + unimixins,
