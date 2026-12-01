@@ -30,6 +30,7 @@ class SettingsTest {
         assertFalse(s.parts.contains(Part.GAME_MODE));
         assertTrue(s.baubles);
         assertTrue(s.extendedProperties.isEmpty());
+        assertEquals(10, s.liveBackupMinutes);
         assertTrue(s.warnings.isEmpty());
     }
 

@@ -242,7 +242,9 @@ public final class AdminCommand implements TabExecutor {
             } catch (ProfileStore.ProfileException e) {
                 summary = "&cilegível";
             }
-            line(s, " &b" + (i + 1) + " &7- " + list.get(i).getFileName().toString().replace(".yml", "") + " &8(" + summary + "&8)");
+            String kind = ProfileStore.isLiveBackup(list.get(i)) ? "em uso" : "guardado ao sair";
+            String name = list.get(i).getFileName().toString().replace(".yml", "").replace("-atual", "");
+            line(s, " &b" + (i + 1) + " &7- " + name + " &8(" + kind + ", " + summary + "&8)");
         }
     }
 

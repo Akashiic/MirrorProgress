@@ -31,6 +31,8 @@ contrário:
   jogador. Se a gravação falhar, nada é trocado e ele volta para onde estava.
 - **Gravação atômica + backups.** Um arquivo nunca fica pela metade, e as últimas 15 versões de cada perfil ficam
   guardadas. Perfil corrompido? Usa o backup mais novo que dá para ler.
+- **Os dois lados têm backup.** Tanto o progresso guardado (o grupo onde o jogador não está) quanto o que ele está
+  usando agora: este ganha um backup a cada 10 minutos e quando ele sai do servidor (só se algo mudou).
 - **Itens do cursor e da grade de craft** são guardados junto, em vez de caírem no chão do outro mundo.
 - **Itens de mods removidos** nunca são apagados: ficam guardados no perfil esperando o mod voltar.
 - **Pega até teleporte sem aviso** (portais e foguetes de mods): todo tick ele confere se alguém mudou de grupo.
@@ -110,7 +112,7 @@ console diz qual id tirar da lista.
 | Onde | O quê |
 |---|---|
 | `perfis/<grupo>/<uuid>.yml` | O progresso guardado de cada jogador em cada grupo (dá para abrir e ler). |
-| `backups/<grupo>/<uuid>/` | As versões anteriores. |
+| `backups/<grupo>/<uuid>/` | As versões anteriores (as terminadas em `-atual` são do progresso que estava em uso). |
 | `logs/trocas-AAAA-MM.log` | Uma linha por troca: quem, de onde, para onde, quantos itens. |
 
 ## 🛠️ Para desenvolvedores

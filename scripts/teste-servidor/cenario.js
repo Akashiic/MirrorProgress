@@ -128,9 +128,10 @@ const connect = async name => { const c = bot(name); await wait(5000); return c;
 
   if (rcon('plugins').includes('HoshiekyBlock')) {
     log('--- 7. HoshiekyBlock: /ilha criar leva para o skyblock e troca o progresso');
-    A.write('chat', { message: '/ilha criar' });
+    const hasIsland = /Ilha de Hoshi/.test(rcon('hb info Hoshi').replace(/§./g, ''));
+    A.write('chat', { message: hasIsland ? '/ilha casa' : '/ilha criar' }); // a 2ª rodada já tem ilha
     await wait(15000);
-    check(count(A, ID.APPLE) === 7 && count(A, ID.DIAMOND) === 0, `na ilha nova: o progresso do skyblock (${count(A, ID.APPLE)} maçãs, ${count(A, ID.DIAMOND)} diamantes)`);
+    check(count(A, ID.APPLE) === 7 && count(A, ID.DIAMOND) === 0, `na ilha: o progresso do skyblock (${count(A, ID.APPLE)} maçãs, ${count(A, ID.DIAMOND)} diamantes)`);
     rcon('mv tp Hoshi world');
     await wait(3000);
     check(count(A, ID.DIAMOND) === 64 && count(A, ID.APPLE) === 0, `de volta ao padrão (${count(A, ID.DIAMOND)} diamantes)`);

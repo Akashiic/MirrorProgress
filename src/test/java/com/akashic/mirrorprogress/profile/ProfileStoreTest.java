@@ -79,6 +79,34 @@ class ProfileStoreTest {
     }
 
     @Test
+    void liveBackupsGoOnlyToTheBackupsAndShareTheLimit() throws Exception {
+        ProfileStore store = new ProfileStore(dir, 4);
+        store.save(withLevel(1));
+        for (int level = 2; level <= 6; level++) {
+            store.backupLive(withLevel(level));
+        }
+        assertEquals(1, store.load("skyblock", id).level, "the profile file is untouched");
+        assertEquals(4, store.backups("skyblock", id).size());
+        assertTrue(ProfileStore.isLiveBackup(store.backups("skyblock", id).get(0)));
+        assertEquals(6, store.readBackup(store.backups("skyblock", id).get(0), "skyblock", id).level);
+        store.save(withLevel(7));
+        assertFalse(ProfileStore.isLiveBackup(store.backups("skyblock", id).get(0)), "a departure backup is not live");
+    }
+
+    @Test
+    void identicalLiveBackupIsSkipped() throws Exception {
+        ProfileStore store = new ProfileStore(dir, 10);
+        Profile p = withLevel(5);
+        p.savedAt = 1;
+        assertTrue(store.backupLive(p));
+        Profile same = withLevel(5);
+        same.savedAt = 2;
+        assertFalse(store.backupLive(same), "only the time differs");
+        assertTrue(store.backupLive(withLevel(6)));
+        assertEquals(2, store.backups("skyblock", id).size());
+    }
+
+    @Test
     void orphansAreNeverDropped() throws Exception {
         ProfileStore store = new ProfileStore(dir, 5);
         Profile first = withLevel(1);

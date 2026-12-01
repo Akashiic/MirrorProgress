@@ -60,6 +60,9 @@ mods:
 seguranca:
   # Quantas versões antigas de cada perfil guardar em backups/ (o /mp restaurar usa).
   backups-por-perfil: 15
+  # Backup também do progresso que o jogador está USANDO agora (não só do guardado):
+  # a cada tantos minutos e quando ele sai do servidor. Só grava se algo mudou. 0 = desliga.
+  backup-do-progresso-atual-minutos: 10
   # De quantos em quantos ticks conferir se alguém mudou de grupo sem nenhum
   # evento do Bukkit (portais e foguetes de mods). 1 = todo tick (é barato).
   verificacao-ticks: 1

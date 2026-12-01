@@ -55,6 +55,8 @@ public final class SwapEngine {
     private final Map<UUID, Location> lastSafe = new HashMap<>();
     private final Set<UUID> busy = new HashSet<>();
     private final Set<UUID> quarantined = new HashSet<>();
+    /** When each online player's progress in use gets its next backup. */
+    private final Map<UUID, Long> nextLiveBackup = new HashMap<>();
     private long ticks;
 
     public SwapEngine(MirrorProgressPlugin plugin, PlayerStateIO io, ProfileStore store, LiveMarker marker,
@@ -104,11 +106,16 @@ public final class SwapEngine {
             return;
         }
         live.put(id, group);
+        scheduleLiveBackup(id);
         reconcile(player, "entrada");
     }
 
     public void quit(Player player) {
         UUID id = player.getUniqueId();
+        if (!busy.contains(id) && !quarantined.contains(id)) {
+            backupLive(player);
+        }
+        nextLiveBackup.remove(id);
         live.remove(id);
         lastSafe.remove(id);
         busy.remove(id);
@@ -118,6 +125,8 @@ public final class SwapEngine {
     /** Called every {@code verificacao-ticks}: catches teleports that fire no Bukkit event (mod portals, rockets). */
     public void tick() {
         ticks++;
+        boolean backedUp = false;
+        long now = System.currentTimeMillis();
         for (Player player : Bukkit.getOnlinePlayers()) {
             UUID id = player.getUniqueId();
             String group = live.get(id);
@@ -127,9 +136,42 @@ public final class SwapEngine {
             WorldGroup here = plugin.settings().groups.groupOf(player.getWorld().getName());
             if (!here.id().equals(group)) {
                 reconcile(player, "verificação");
-            } else if (ticks % 20 == 0) {
-                lastSafe.put(id, player.getLocation());
+            } else {
+                if (ticks % 20 == 0) {
+                    lastSafe.put(id, player.getLocation());
+                }
+                // At most one backup per tick, so a full server never gets all of them in the same tick.
+                if (!backedUp && now >= nextLiveBackup.getOrDefault(id, Long.MAX_VALUE)) {
+                    backupLive(player);
+                    scheduleLiveBackup(id);
+                    backedUp = true;
+                }
             }
+        }
+    }
+
+    private void scheduleLiveBackup(UUID id) {
+        int minutes = plugin.settings().liveBackupMinutes;
+        nextLiveBackup.put(id, minutes <= 0 ? Long.MAX_VALUE : System.currentTimeMillis() + minutes * 60_000L);
+    }
+
+    /**
+     * Backs up the progress the player is using right now (every {@code backup-do-progresso-atual-minutos} and when
+     * they leave), so the live group is protected by backups just like the stored ones. Nothing on the player
+     * changes (no loose-item rescue); {@link ProfileStore#backupLive} skips a snapshot identical to the newest
+     * backup.
+     */
+    public void backupLive(Player player) {
+        UUID id = player.getUniqueId();
+        String group = live.get(id);
+        if (group == null || player.isDead() || plugin.settings().liveBackupMinutes <= 0) {
+            return;
+        }
+        try {
+            store.backupLive(io.capture(player, group, plugin.settings().parts, List.of(), plugin.mods().active()));
+        } catch (Exception e) {
+            plugin.getLogger().log(Level.WARNING, "Não foi possível fazer o backup do progresso atual de "
+                + player.getName(), e);
         }
     }
 

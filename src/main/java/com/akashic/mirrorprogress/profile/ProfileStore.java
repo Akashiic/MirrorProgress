@@ -13,7 +13,9 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import org.bukkit.configuration.InvalidConfigurationException;
 
@@ -25,6 +27,8 @@ import org.bukkit.configuration.InvalidConfigurationException;
  * <p>Thread-safety: called from the main thread only (swaps are synchronous on purpose, see SwapEngine).
  */
 public final class ProfileStore {
+
+    private static final String LIVE_SUFFIX = "-atual";
 
     private final Path profilesDir;
     private final Path backupsDir;
@@ -84,10 +88,63 @@ public final class ProfileStore {
             carryOrphans(file, profile);
             Path folder = backupFolder(profile.group, profile.player);
             Files.createDirectories(folder);
-            Files.copy(file, uniqueBackupName(folder), StandardCopyOption.REPLACE_EXISTING);
+            Files.copy(file, uniqueBackupName(folder, ""), StandardCopyOption.REPLACE_EXISTING);
             prune(folder);
         }
         AtomicFiles.write(file, ProfileYaml.write(profile).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * A backup of the progress the player is using right now (the live group), so that group is protected by
+     * backups too, not only the groups the player left. It goes only to the backups folder: the profile file keeps
+     * its meaning (written when the player leaves the group). Skipped when the newest backup already holds the same
+     * progress, so the list keeps meaningful versions instead of copies.
+     *
+     * @return whether a backup was written
+     */
+    public boolean backupLive(Profile profile) throws IOException {
+        List<Path> existing = backups(profile.group, profile.player);
+        if (!existing.isEmpty()) {
+            try {
+                if (sameProgress(readFile(existing.getFirst(), profile.group, profile.player), profile)) {
+                    return false;
+                }
+            } catch (ProfileException ignored) {
+                // an unreadable newest backup is one more reason to write a fresh one
+            }
+        }
+        Path folder = backupFolder(profile.group, profile.player);
+        Files.createDirectories(folder);
+        AtomicFiles.write(uniqueBackupName(folder, LIVE_SUFFIX), ProfileYaml.write(profile).getBytes(StandardCharsets.UTF_8));
+        prune(folder);
+        return true;
+    }
+
+    /**
+     * Same progress for backup purposes: items, experience, bed, mod data and which effects are active. What
+     * changes by itself every tick (effect time left, exhaustion, saturation, fire, air, life) is ignored, or every
+     * snapshot would look new.
+     */
+    static boolean sameProgress(Profile a, Profile b) {
+        return a.inventory.equals(b.inventory) && a.armor.equals(b.armor) && a.enderChest.equals(b.enderChest)
+            && a.overflow.equals(b.overflow) && a.level == b.level && a.totalExperience == b.totalExperience
+            && Float.compare(a.exp, b.exp) == 0 && Objects.equals(a.bedSpawn, b.bedSpawn)
+            && a.mods.equals(b.mods) && effectKinds(a).equals(effectKinds(b))
+            && Objects.equals(a.gameMode, b.gameMode) && a.food == b.food;
+    }
+
+    private static Set<String> effectKinds(Profile p) {
+        Set<String> kinds = new TreeSet<>();
+        for (String effect : p.effects) {
+            String[] parts = effect.split(";");
+            kinds.add(parts[0] + (parts.length > 1 ? ";" + parts[1] : ""));
+        }
+        return kinds;
+    }
+
+    /** Whether this backup is a snapshot of the progress in use (see {@link #backupLive}). */
+    public static boolean isLiveBackup(Path backup) {
+        return backup.getFileName().toString().endsWith(LIVE_SUFFIX + ".yml");
     }
 
     /** Backups newest first. */
@@ -157,11 +214,11 @@ public final class ProfileStore {
         }
     }
 
-    private static Path uniqueBackupName(Path folder) {
+    private static Path uniqueBackupName(Path folder, String suffix) {
         String base = new SimpleDateFormat("yyyyMMdd-HHmmss-SSS").format(new Date());
-        Path candidate = folder.resolve(base + ".yml");
+        Path candidate = folder.resolve(base + suffix + ".yml");
         for (int n = 1; Files.exists(candidate); n++) {
-            candidate = folder.resolve(base + "-" + n + ".yml");
+            candidate = folder.resolve(base + "-" + n + suffix + ".yml");
         }
         return candidate;
     }

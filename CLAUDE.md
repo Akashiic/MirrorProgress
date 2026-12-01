@@ -35,6 +35,10 @@ HoshiekyBlock (`hoshieky_ilhas` world = group `skyblock`).
   `CraftInventory`. `IExtendedEntityProperties` (`mods/ExtendedPropertiesProvider`) are opt-in by id; a group never
   visited gets the defaults of a Forge `FakePlayer`, and every load is re-saved and compared (mods that ignore data
   would duplicate knapsacks). **Neither provider has been tested with the actual mods installed yet.**
+* Backups cover both sides: the leaving profile's previous file on every save, and the live group via
+  `SwapEngine#backupLive` (every `backup-do-progresso-atual-minutos`, at most one player per tick, and on quit) →
+  `ProfileStore#backupLive`, which writes only to `backups/` (suffix `-atual`) and skips a snapshot whose items, XP,
+  bed, mods and effect kinds equal the newest backup (effect timers and exhaustion change every tick).
 * `grupo-inicial`: players with no marker (first login after install) are assumed to carry that group's items.
 
 ## Build and test
