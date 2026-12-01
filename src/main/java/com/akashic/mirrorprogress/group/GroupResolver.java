@@ -10,13 +10,15 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 /**
- * Says which group a world belongs to. Exact names win over globs; among globs the first group listed wins. A
- * world that matches nothing belongs to the default group, so a new world never escapes the system.
+ * Says which group a world belongs to. An exact name always wins; among globs the most specific one wins (the one
+ * with more fixed characters: {@code ilhas_*} beats {@code *}), so the default group can simply list {@code "*"} and
+ * every other group names its worlds. A world that matches nothing belongs to the default group, so a new world never
+ * escapes the system.
  * Pure Java (no Bukkit), cached per world name.
  */
 public final class GroupResolver {
 
-    private record Glob(Pattern pattern, WorldGroup group) {
+    private record Glob(Pattern pattern, WorldGroup group, int specificity) {
     }
 
     private final Map<String, WorldGroup> groups;
@@ -39,11 +41,18 @@ public final class GroupResolver {
         }
         this.groups = java.util.Collections.unmodifiableMap(byId);
         this.defaultGroup = fallback;
+        var globGroups = new java.util.HashMap<String, WorldGroup>();
         for (WorldGroup group : byId.values()) {
             for (String pattern : group.patterns()) {
                 String key = pattern.toLowerCase(Locale.ROOT);
                 if (isGlob(key)) {
-                    globs.add(new Glob(toRegex(key), group));
+                    WorldGroup previous = globGroups.putIfAbsent(key, group);
+                    if (previous != null && previous != group) {
+                        warnings.add("o padrão '%s' está em '%s' e em '%s'; vale '%s'"
+                            .formatted(pattern, previous.id(), group.id(), previous.id()));
+                        continue;
+                    }
+                    globs.add(new Glob(toRegex(key), group, specificity(key)));
                     continue;
                 }
                 WorldGroup previous = exact.putIfAbsent(key, group);
@@ -53,6 +62,8 @@ public final class GroupResolver {
                 }
             }
         }
+        // Most specific first; List.sort is stable, so equal ones keep the config order.
+        globs.sort(java.util.Comparator.comparingInt(Glob::specificity).reversed());
     }
 
     public WorldGroup groupOf(String worldName) {
@@ -87,6 +98,18 @@ public final class GroupResolver {
     /** Problems found in the configuration that did not stop it from loading. */
     public List<String> warnings() {
         return List.copyOf(warnings);
+    }
+
+    /**
+     * How narrow a glob is: each fixed character counts 2, each {@code ?} counts 1, {@code *} counts 0. So
+     * {@code *} = 0, {@code DIM*} = 6, {@code ilha_?} = 11.
+     */
+    static int specificity(String glob) {
+        int score = 0;
+        for (char c : glob.toCharArray()) {
+            score += c == '*' ? 0 : c == '?' ? 1 : 2;
+        }
+        return score;
     }
 
     static boolean isGlob(String pattern) {

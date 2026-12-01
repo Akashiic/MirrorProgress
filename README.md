@@ -81,20 +81,22 @@ grupo-padrao: padrao
 grupos:
   padrao:
     nome: "Mundo Principal"
-    mundos: [world, DIM-1, DIM1]
+    mundos: ["*"]             # todos os mundos...
   skyblock:
     nome: "SkyBlock"
-    mundos: [hoshieky_ilhas]
+    mundos: [hoshieky_ilhas]  # ...menos os que outra categoria lista
 separar:
   inventario: true
   experiencia: true
   # ...
 mods:
   baubles: true
-  propriedades-estendidas: []   # veja "Dados de mods" abaixo
+  propriedades-estendidas: [...]   # veja "Dados de mods" abaixo
 ```
 
-Nomes de mundo aceitam `*` e `?` (por exemplo `"DIM*"`). Todos os textos ficam em `mensagens.yml`.
+O padrão usa `"*"` (todos os mundos: world, Nether, End, dimensões de mods, mundos novos) e as outras categorias
+só listam os seus mundos para se separarem. Um nome exato sempre vence, e entre curingas vence o mais específico
+(`"ilhas_*"` vence `"*"`), então a ordem no arquivo não importa. Todos os textos ficam em `mensagens.yml`.
 
 ### 🧩 Dados de mods
 

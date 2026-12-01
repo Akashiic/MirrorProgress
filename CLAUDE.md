@@ -28,8 +28,9 @@ HoshiekyBlock (`hoshieky_ilhas` world = group `skyblock`).
   (`MethodParameters`) and static interface methods.
 * Server internals are called through `MethodHandle`s adapted to all-`Object` signatures (`nms/Reflect#generic`) and
   invoked with `invokeExact`; keep the casts `(Object)` exactly as written or `invokeExact` throws.
-* Cauldron-family servers name the Nether/End `DIM-1`/`DIM1` and Multiverse worlds also get a dimension id; an
-  unlisted world falls into `grupo-padrao`. Respawn in a Multiverse world stays in that world unless
+* Group resolution (`group/GroupResolver`): exact name > most specific glob (fixed chars count 2, `?` 1, `*` 0) >
+  `grupo-padrao`. The default config gives the default group `"*"` and other groups list their worlds. Cauldron-family
+  servers name the Nether/End `DIM-1`/`DIM1` and Multiverse worlds also get a dimension id. Respawn in a Multiverse world stays in that world unless
   `respawnWorld` is set.
 * Mods (tested with the owner's TEOF 6.7 pack, `scripts/teste-servidor/cenario-mods.js`): Baubles/Baubles Expanded
   and Cosmetic Armor Reworked keep their slots in their own files → `mods/InventoryModProvider` (mod API +

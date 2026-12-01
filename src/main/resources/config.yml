@@ -17,18 +17,20 @@ grupo-padrao: padrao
 # instalação tem o inventário guardado no padrão e começa o SkyBlock do zero.
 grupo-inicial: padrao
 
+# Como cada mundo encontra o seu grupo:
+#   1. nome exato (ex.: hoshieky_ilhas) sempre vence;
+#   2. depois, o curinga mais específico (ex.: "ilhas_*" vence "*");
+#   3. mundo que não bate com nada cai no grupo-padrao.
+# Por isso o padrão usa "*" (todos os mundos: world, Nether, End, dimensões de mods,
+# mundos novos...) e as outras categorias só listam os seus mundos para se separarem.
 grupos:
   padrao:
     nome: "Mundo Principal"
-    # Nomes de mundos; aceita * e ? (ex.: "DIM*" pega todas as dimensões de mods).
     mundos:
-      - world
-      - DIM-1          # o Nether no Crucible/Thermos (num Spigot puro seria world_nether)
-      - DIM1           # o End no Crucible/Thermos (world_the_end)
-      - world_nether
-      - world_the_end
+      - "*"
   skyblock:
     nome: "SkyBlock"
+    # Nomes de mundos; aceita * e ? (ex.: "ilhas_*").
     mundos:
       - hoshieky_ilhas   # o mundo do HoshiekyBlock
 
