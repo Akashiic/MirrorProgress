@@ -41,6 +41,9 @@ public final class ExtendedPropertiesProvider implements ModDataProvider {
     private final Field propertiesMap;
     /** id → defaults of a new player (empty when the mod gives a new player nothing). */
     private final Map<String, Optional<String>> templates = new HashMap<>();
+    /** Set by the last verified load when the mod kept non-item fields; for /mp diagnostico. */
+    private String lastNote;
+    private String lastDryRunNote;
 
     private ExtendedPropertiesProvider(Nms nms, List<String> ids, MethodHandle get, MethodHandle save,
                                        MethodHandle load, Field map) {
@@ -136,7 +139,7 @@ public final class ExtendedPropertiesProvider implements ModDataProvider {
      * Checks, on a real player, that the id can be swapped safely: loads the new-player defaults (verified) and puts
      * the player's own data back (verified). The player ends exactly as they started.
      *
-     * @return empty when safe, otherwise why not
+     * @return empty when safe (a note about non-item fields may still be logged), otherwise why not
      */
     public Optional<String> dryRun(Player player, String id) throws Exception {
         Object props = properties(nms.handle(player), id);
@@ -149,16 +152,21 @@ public final class ExtendedPropertiesProvider implements ModDataProvider {
             return Optional.of("um jogador novo não tem esses dados (não há como zerar)");
         }
         String problem = null;
+        String note = null;
         try {
             load(props, id, template.get(), true);
         } catch (VerificationException e) {
-            problem = "não aceita os dados de um jogador novo por inteiro";
+            problem = "não aceita os dados de um jogador novo: " + e.getMessage();
         } finally {
+            note = lastNote;
             try {
                 load(props, id, original, true);
             } catch (VerificationException e) {
-                problem = "não volta ao estado original por inteiro";
+                problem = "não volta ao estado original: " + e.getMessage();
             }
+        }
+        if (problem == null && note != null) {
+            lastDryRunNote = note;
         }
         return Optional.ofNullable(problem);
     }
@@ -181,15 +189,54 @@ public final class ExtendedPropertiesProvider implements ModDataProvider {
         return nms.toBase64(tag);
     }
 
+    /**
+     * Loads the data into the mod. Inventories the mod exposes (public no-argument methods returning an
+     * {@code IInventory}, like Aether's accessories) are emptied first: many mods only fill the slots present in
+     * the data and keep the rest, which would carry items over.
+     *
+     * <p>With {@code verify}, the items in the data saved back must be exactly the items given (any extra or missing
+     * item aborts the swap). Other fields a mod does not reset (Aether's bed position, Adventure Backpacks' campfire)
+     * are not items and are only reported by {@link #lastNote}.
+     */
     private void load(Object props, String id, String encoded, boolean verify) throws Exception {
+        clearExposedInventories(props);
         try {
             Object ignored = (Object) loadNbt.invokeExact(props, nms.fromBase64(encoded));
         } catch (Throwable t) {
             throw rethrow("loadNBTData(" + id + ")", t);
         }
-        if (verify && !nms.fromBase64(save(props)).equals(nms.fromBase64(encoded))) {
-            throw new VerificationException("o mod de '" + id + "' não aceitou os dados por inteiro (salvou algo"
-                + " diferente do que recebeu); tire-o de mods.propriedades-estendidas");
+        lastNote = null;
+        if (verify) {
+            Object expected = nms.fromBase64(encoded);
+            Object actual = nms.fromBase64(save(props));
+            if (!Nms.sameItems(nms.itemsIn(expected), nms.itemsIn(actual))) {
+                throw new VerificationException("o mod de '" + id + "' não aceitou os itens (esperado "
+                    + shorten(expected) + ", ficou " + shorten(actual) + ")");
+            }
+            if (!actual.equals(expected)) {
+                lastNote = "campos que não são itens não voltam ao padrão (ficou " + shorten(actual) + ")";
+            }
+        }
+    }
+
+    /** The non-item note of the last {@link #dryRun} that passed, then forgotten. */
+    public Optional<String> takeDryRunNote() {
+        String note = lastDryRunNote;
+        lastDryRunNote = null;
+        return Optional.ofNullable(note);
+    }
+
+    private void clearExposedInventories(Object props) throws Exception {
+        Class<?> iinventory = Class.forName("net.minecraft.inventory.IInventory", false, nms.serverLoader());
+        Class<?> craft = Class.forName(nms.craftPackage() + ".inventory.CraftInventory");
+        for (var method : props.getClass().getMethods()) {
+            if (method.getParameterCount() == 0 && iinventory.isAssignableFrom(method.getReturnType())
+                && !java.lang.reflect.Modifier.isStatic(method.getModifiers())) {
+                Object inventory = method.invoke(props);
+                if (inventory != null) {
+                    ((org.bukkit.inventory.Inventory) craft.getConstructor(iinventory).newInstance(inventory)).clear();
+                }
+            }
         }
     }
 
@@ -217,6 +264,11 @@ public final class ExtendedPropertiesProvider implements ModDataProvider {
                 return Optional.empty();
             }
         });
+    }
+
+    private static String shorten(Object tag) {
+        String text = String.valueOf(tag);
+        return text.length() > 400 ? text.substring(0, 400) + "..." : text;
     }
 
     private static Exception rethrow(String what, Throwable t) {

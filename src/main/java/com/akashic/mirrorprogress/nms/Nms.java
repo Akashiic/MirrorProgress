@@ -40,6 +40,13 @@ public final class Nms {
     private final MethodHandle getLong;
     private final MethodHandle setLong;
     private final MethodHandle getEntityData;
+    private final MethodHandle keySet;
+    private final MethodHandle getTag;
+    private final MethodHandle tagId;
+    private final MethodHandle listSize;
+    private final MethodHandle listElementType;
+    private final MethodHandle listCompoundAt;
+    private final Class<?> listClass;
     private final Class<?> entityClass;
     private final Class<?> compoundClass;
     private final ClassLoader serverLoader;
@@ -81,6 +88,14 @@ public final class Nms {
             getLong = Reflect.handle(compoundClass, false, long.class, key, "func_74763_f", "getLong");
             setLong = Reflect.handle(compoundClass, false, void.class, new Class<?>[]{String.class, long.class},
                 "func_74772_a", "setLong");
+            listClass = Class.forName("net.minecraft.nbt.NBTTagList", false, serverLoader);
+            keySet = Reflect.handle(compoundClass, false, java.util.Set.class, new Class<?>[0], "func_150296_c", "getKeySet");
+            getTag = Reflect.handle(compoundClass, false, nbtBase, key, "func_74781_a", "getTag");
+            tagId = Reflect.handle(nbtBase, false, byte.class, new Class<?>[0], "func_74732_a", "getId");
+            listSize = Reflect.handle(listClass, false, int.class, new Class<?>[0], "func_74745_c", "tagCount");
+            listElementType = Reflect.handle(listClass, false, int.class, new Class<?>[0], "func_150303_d", "getTagType");
+            listCompoundAt = Reflect.handle(listClass, false, compoundClass, new Class<?>[]{int.class},
+                "func_150305_b", "getCompoundTagAt");
             // Added by Forge, so it keeps its readable name on every server; null on a plain CraftBukkit.
             var entityData = Reflect.optionalMethod(entityClass, "getEntityData");
             getEntityData = entityData == null ? null : Reflect.generic(entityData);
@@ -235,6 +250,59 @@ public final class Nms {
         } catch (Throwable t) {
             throw failure("setLong", t);
         }
+    }
+
+    /**
+     * Every item stored anywhere inside the compound (any compound holding {@code id} and {@code Count}, at any
+     * depth, inside lists too). Used to check that a mod really took the items it was given: what matters for
+     * duplication is the items, not the mod's other fields.
+     */
+    public java.util.List<Object> itemsIn(Object compound) throws NmsException {
+        var items = new java.util.ArrayList<Object>();
+        collectItems(compound, items, 0);
+        return items;
+    }
+
+    private void collectItems(Object compound, java.util.List<Object> items, int depth) throws NmsException {
+        if (depth > 32) {
+            return;
+        }
+        try {
+            java.util.Set<?> keys = (java.util.Set<?>) (Object) keySet.invokeExact(compound);
+            if (keys.contains("id") && keys.contains("Count")) {
+                items.add(compound);
+            }
+            for (Object key : java.util.List.copyOf(keys)) {
+                Object tag = (Object) getTag.invokeExact(compound, key);
+                byte type = tag == null ? 0 : (Byte) (Object) tagId.invokeExact(tag);
+                if (type == 10) {
+                    collectItems(tag, items, depth + 1);
+                } else if (type == 9 && (Integer) (Object) listElementType.invokeExact(tag) == 10) {
+                    int size = (Integer) (Object) listSize.invokeExact(tag);
+                    for (int i = 0; i < size; i++) {
+                        collectItems((Object) listCompoundAt.invokeExact(tag, (Object) i), items, depth + 1);
+                    }
+                }
+            }
+        } catch (NmsException e) {
+            throw e;
+        } catch (Throwable t) {
+            throw failure("percorrer NBT", t);
+        }
+    }
+
+    /** Whether both lists hold the same items, in any order. */
+    public static boolean sameItems(java.util.List<Object> a, java.util.List<Object> b) {
+        if (a.size() != b.size()) {
+            return false;
+        }
+        var remaining = new java.util.ArrayList<>(b);
+        for (Object item : a) {
+            if (!remaining.remove(item)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     // ---- entities ----

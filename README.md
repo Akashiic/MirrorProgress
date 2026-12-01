@@ -14,8 +14,12 @@ carregado. Ninguém precisa digitar nada: funciona sozinho.
 | ❤️ Vida, fome, saturação, fogo, ar | |
 | 🧪 Efeitos de poção | |
 | 🛏️ Cama (ponto de renascimento) | |
-| 💍 Baubles | anéis, amuletos, cintos |
-| 🧩 Dados de mods no jogador | mochila do Tinkers, Galacticraft, Aether... (você escolhe quais) |
+| 💍 Baubles / Baubles Expanded | anéis, amuletos, cintos... |
+| 🎩 Cosmetic Armor Reworked | a armadura cosmética |
+| 🗡️ Backhand | a mão secundária (é um slot do inventário) |
+| 🪶 Aether | os acessórios |
+| 🎒 Adventure Backpacks | a mochila nas costas (com tudo dentro) |
+| 🧩 Outros dados de mods no jogador | Tinkers, Galacticraft... (você escolhe quais) |
 | 🎮 Modo de jogo e /fly | desligados por padrão (o Multiverse costuma cuidar) |
 
 ## 🛡️ Por que é seguro
@@ -42,8 +46,9 @@ contrário:
 Testado com bots no **mesmo Crucible da produção** (staging-67b5303, Java 21) junto com o **HoshiekyBlock** e o
 Multiverse: troca de ida e volta, itens com NBT, XP, efeitos, entrar direto em outro grupo, morte com renascimento em
 outro grupo, 10 trocas seguidas, `/ilha criar` e `/ilha casa`, e **`kill -9` no servidor logo depois de uma troca** —
-nada sumiu e nada duplicou. (O Baubles e os dados de mods ainda não foram testados com esses mods
-instalados: use o `/mp diagnostico ... testar` antes de ligar.)
+nada sumiu e nada duplicou. Os inventários de mods do TEOF 6.7 (Baubles Expanded, Cosmetic
+Armor Reworked, Backhand, Aether e Adventure Backpacks) também foram testados com os mods de verdade: cada grupo fica
+com os seus.
 
 ## 🚀 Instalação
 

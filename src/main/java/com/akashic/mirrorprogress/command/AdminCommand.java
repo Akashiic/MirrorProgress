@@ -215,7 +215,8 @@ public final class AdminCommand implements TabExecutor {
             boolean chosen = extended.configuredIds().contains(id);
             String result = "";
             if (test) {
-                result = extended.dryRun(target, id).map(problem -> " &c✖ " + problem).orElse(" &a✔ seguro");
+                result = extended.dryRun(target, id).map(problem -> " &c✖ " + problem)
+                    .orElseGet(() -> " &a✔ seguro" + extended.takeDryRunNote().map(n -> " &7(aviso: " + n + ")").orElse(""));
             }
             line(s, " &7- &f" + id + (chosen ? " &b[separado por grupo]" : "") + result);
         }

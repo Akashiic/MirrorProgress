@@ -5,6 +5,8 @@
 //   node cenario.js [cenario.log]          (o servidor precisa de RCON e allow-flight; veja README.md)
 const mc = require('minecraft-protocol');
 const fml = require('./fml');
+const modsExigidos = require('./mods-exigidos');
+let MODS = [];
 const fs = require('fs');
 const { execFileSync } = require('child_process');
 
@@ -21,7 +23,7 @@ const check = (cond, what) => { log(cond ? 'OK  ' : 'FALHOU', what); if (!cond) 
 
 function bot(name) {
   const c = mc.createClient({ host: '127.0.0.1', port: 25599, username: name, version: '1.7.10', tagHost: '\0FML\0' });
-  fml(c, []);
+  fml(c, MODS);
   c.inv = new Array(45).fill(null);
   c.level = 0; c.effects = new Set(); c.health = 20; c.dead = false;
   const put = (slot, item) => { if (slot >= 0 && slot < 45) c.inv[slot] = item && item.blockId !== -1 ? item : null; };
@@ -55,6 +57,7 @@ const hasNamedSword = c => c.inv.some(it => it && it.blockId === ID.SWORD && JSO
 const connect = async name => { const c = bot(name); await wait(5000); return c; };
 
 (async () => {
+  MODS = await modsExigidos(); // num servidor com mods (ex.: o modpack), o cliente precisa dizer que os tem
   let A = await connect('Hoshi');
   // Começa do zero em todos os grupos, para o teste poder rodar várias vezes.
   rcon('mv tp Hoshi hoshieky_ilhas');

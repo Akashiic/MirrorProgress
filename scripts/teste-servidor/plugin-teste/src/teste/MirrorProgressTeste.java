@@ -1,0 +1,135 @@
+package teste;
+
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.plugin.java.JavaPlugin;
+
+/**
+ * Test helper, never shipped: puts a named item in every mod slot the modpack has (through each mod's own API, not
+ * MirrorProgress's code) and reads them back, so the bot scenario can check each mod inventory follows its group.
+ * /mptest put Hoshi padrao  -> items named "baubles-padrao", "cosarmor-padrao"...
+ * /mptest show Hoshi        -> "baubles=baubles-padrao cosarmor=... aether=... backhand=... mochila=..."
+ */
+public final class MirrorProgressTeste extends JavaPlugin {
+
+    private String craft;
+
+    @Override
+    public void onEnable() {
+        craft = Bukkit.getServer().getClass().getPackage().getName();
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        try {
+            @SuppressWarnings("deprecation")
+            Player p = Bukkit.getPlayerExact(args[1]);
+            Object h = p.getClass().getMethod("getHandle").invoke(p);
+            if (args[0].equals("put")) {
+                String tag = args[2];
+                inv(baubles(h)).setItem(0, named(Material.GOLD_INGOT, "baubles-" + tag));
+                inv(cosArmor(p)).setItem(0, named(Material.DIAMOND_HELMET, "cosarmor-" + tag));
+                inv(aether(h)).setItem(0, named(item("aether_legacy", "iron_ring", Material.IRON_INGOT), "aether-" + tag));
+                cls("xonin.backhand.api.core.BackhandUtils").getMethod("setPlayerOffhandItem", cls("net.minecraft.entity.player.EntityPlayer"),
+                    cls("net.minecraft.item.ItemStack")).invoke(null, h, nms(named(Material.SHEARS, "backhand-" + tag)));
+                Object prop = cls("com.darkona.adventurebackpack.playerProperties.BackpackProperty")
+                    .getMethod("get", cls("net.minecraft.entity.player.EntityPlayer")).invoke(null, h);
+                prop.getClass().getMethod("setWearable", cls("net.minecraft.item.ItemStack"))
+                    .invoke(prop, nms(named(item("adventurebackpack", "adventureBackpack", Material.CHEST), "mochila-" + tag)));
+                sender.sendMessage("colocado " + tag);
+            } else {
+                List<String> out = new ArrayList<>();
+                out.add("baubles=" + name(inv(baubles(h)).getItem(0)));
+                out.add("cosarmor=" + name(inv(cosArmor(p)).getItem(0)));
+                out.add("aether=" + name(inv(aether(h)).getItem(0)));
+                out.add("backhand=" + name(bukkit(cls("xonin.backhand.api.core.BackhandUtils").getMethod("getOffhandItem",
+                    cls("net.minecraft.entity.player.EntityPlayer")).invoke(null, h))));
+                Object prop = cls("com.darkona.adventurebackpack.playerProperties.BackpackProperty")
+                    .getMethod("get", cls("net.minecraft.entity.player.EntityPlayer")).invoke(null, h);
+                out.add("mochila=" + name(bukkit(prop.getClass().getMethod("getWearable").invoke(prop))));
+                sender.sendMessage(String.join(" ", out));
+            }
+        } catch (Throwable t) {
+            sender.sendMessage("ERRO " + t);
+            getLogger().log(java.util.logging.Level.WARNING, "mptest", t);
+        }
+        return true;
+    }
+
+    private Class<?> cls(String name) throws ClassNotFoundException {
+        try {
+            return Class.forName(name, true, Bukkit.getServer().getClass().getClassLoader());
+        } catch (ClassNotFoundException e) {
+            return Class.forName(name, true, Thread.currentThread().getContextClassLoader());
+        }
+    }
+
+    private Object baubles(Object h) throws Exception {
+        return cls("baubles.api.BaublesApi").getMethod("getBaubles", cls("net.minecraft.entity.player.EntityPlayer")).invoke(null, h);
+    }
+
+    private Object cosArmor(Player p) throws Exception {
+        Object man = cls("lain.mods.cos.CosmeticArmorReworked").getField("invMan").get(null);
+        return man.getClass().getMethod("getCosArmorInventory", java.util.UUID.class).invoke(man, p.getUniqueId());
+    }
+
+    private Object aether(Object h) throws Exception {
+        Object pa = cls("com.gildedgames.the_aether.api.AetherAPI").getMethod("get", cls("net.minecraft.entity.player.EntityPlayer")).invoke(null, h);
+        Method m = cls("com.gildedgames.the_aether.api.player.IPlayerAether").getMethod("getAccessoryInventory");
+        return m.invoke(pa);
+    }
+
+    private Inventory inv(Object iinventory) throws Exception {
+        return (Inventory) Class.forName(craft + ".inventory.CraftInventory")
+            .getConstructor(cls("net.minecraft.inventory.IInventory")).newInstance(iinventory);
+    }
+
+    private ItemStack item(String mod, String name, Material fallback) throws Exception {
+        Object item = cls("cpw.mods.fml.common.registry.GameRegistry").getMethod("findItem", String.class, String.class)
+            .invoke(null, mod, name);
+        if (item == null) {
+            getLogger().warning("item " + mod + ":" + name + " não existe, usando " + fallback);
+            return new ItemStack(fallback);
+        }
+        Object stack = cls("net.minecraft.item.ItemStack").getConstructor(cls("net.minecraft.item.Item")).newInstance(item);
+        return bukkit(stack);
+    }
+
+    private ItemStack named(Material m, String name) {
+        return named(new ItemStack(m), name);
+    }
+
+    private ItemStack named(ItemStack item, String name) {
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(name);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private Object nms(ItemStack item) throws Exception {
+        return Class.forName(craft + ".inventory.CraftItemStack").getMethod("asNMSCopy", ItemStack.class).invoke(null, item);
+    }
+
+    private ItemStack bukkit(Object nms) throws Exception {
+        if (nms == null) {
+            return null;
+        }
+        return (ItemStack) Class.forName(craft + ".inventory.CraftItemStack").getMethod("asBukkitCopy", cls("net.minecraft.item.ItemStack")).invoke(null, nms);
+    }
+
+    private static String name(ItemStack item) {
+        if (item == null || item.getType() == Material.AIR) {
+            return "vazio";
+        }
+        return item.hasItemMeta() && item.getItemMeta().hasDisplayName() ? item.getItemMeta().getDisplayName() : item.getType().name();
+    }
+}

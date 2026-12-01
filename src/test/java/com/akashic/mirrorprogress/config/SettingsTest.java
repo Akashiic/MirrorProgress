@@ -29,7 +29,8 @@ class SettingsTest {
         assertTrue(s.parts.contains(Part.BED));
         assertFalse(s.parts.contains(Part.GAME_MODE));
         assertTrue(s.baubles);
-        assertTrue(s.extendedProperties.isEmpty());
+        assertEquals(java.util.List.of("aether_legacy:player_aether", "abp.property"), s.extendedProperties);
+        assertTrue(s.cosmeticArmor);
         assertEquals(10, s.liveBackupMinutes);
         assertTrue(s.warnings.isEmpty());
     }

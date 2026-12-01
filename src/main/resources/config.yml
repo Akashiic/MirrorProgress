@@ -46,14 +46,18 @@ separar:
   mods: true            # os dados de mods escolhidos em "mods" abaixo
 
 mods:
-  # Os slots do Baubles (anéis, amuletos, cintos). Ignorado se o mod não existir.
+  # Os slots do Baubles / Baubles Expanded (anéis, amuletos, cintos...). Ignorado se o mod não existir.
   baubles: true
+  # A armadura cosmética do Cosmetic Armor Reworked. Ignorado se o mod não existir.
+  armadura-cosmetica: true
   # Dados que mods guardam no jogador (IExtendedEntityProperties do Forge):
   # mochilas do Tinkers, estatísticas do Galacticraft, Aether, Matter Overdrive...
   # Use /mp diagnostico <jogador> para ver os ids que existem no seu servidor e
   # /mp diagnostico <jogador> testar para saber quais são seguros.
-  # Só os ids listados aqui são separados por grupo.
-  propriedades-estendidas: []
+  # Só os ids listados aqui são separados por grupo; um id de mod ausente é ignorado.
+  propriedades-estendidas:
+    - "aether_legacy:player_aether"   # Aether: acessórios (testado no TEOF 6.7)
+    - "abp.property"                  # Adventure Backpacks: a mochila nas costas (testado no TEOF 6.7)
   #  - TConstruct
   #  - GCPlayerStats
 

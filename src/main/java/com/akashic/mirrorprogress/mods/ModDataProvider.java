@@ -7,7 +7,7 @@ import org.bukkit.entity.Player;
  * Data a mod keeps on the player outside the vanilla inventory (Baubles slots, a Tinkers knapsack, Galacticraft
  * stats...). Each provider turns it into {@code key → Base64 NBT} and back.
  */
-public sealed interface ModDataProvider permits BaublesProvider, ExtendedPropertiesProvider {
+public sealed interface ModDataProvider permits InventoryModProvider, ExtendedPropertiesProvider {
 
     /** Folder-safe id, used in the profile file ({@code mods.<id>}). */
     String id();

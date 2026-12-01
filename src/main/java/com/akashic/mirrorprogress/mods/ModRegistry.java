@@ -17,9 +17,15 @@ public final class ModRegistry {
         extended = null;
         if (nms != null) {
             if (settings.baubles) {
-                BaublesProvider baubles = BaublesProvider.detect(nms);
+                InventoryModProvider baubles = InventoryModProvider.baubles(nms);
                 if (baubles != null) {
                     list.add(baubles);
+                }
+            }
+            if (settings.cosmeticArmor) {
+                InventoryModProvider cosmetic = InventoryModProvider.cosmeticArmor(nms);
+                if (cosmetic != null) {
+                    list.add(cosmetic);
                 }
             }
             extended = ExtendedPropertiesProvider.detect(nms, settings.extendedProperties);

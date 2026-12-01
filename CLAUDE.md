@@ -31,10 +31,15 @@ HoshiekyBlock (`hoshieky_ilhas` world = group `skyblock`).
 * Cauldron-family servers name the Nether/End `DIM-1`/`DIM1` and Multiverse worlds also get a dimension id; an
   unlisted world falls into `grupo-padrao`. Respawn in a Multiverse world stays in that world unless
   `respawnWorld` is set.
-* Mods: Baubles keeps its slots outside the player NBT (own file) → `mods/BaublesProvider` via `BaublesApi` +
-  `CraftInventory`. `IExtendedEntityProperties` (`mods/ExtendedPropertiesProvider`) are opt-in by id; a group never
-  visited gets the defaults of a Forge `FakePlayer`, and every load is re-saved and compared (mods that ignore data
-  would duplicate knapsacks). **Neither provider has been tested with the actual mods installed yet.**
+* Mods (tested with the owner's TEOF 6.7 pack, `scripts/teste-servidor/cenario-mods.js`): Baubles/Baubles Expanded
+  and Cosmetic Armor Reworked keep their slots in their own files → `mods/InventoryModProvider` (mod API +
+  `CraftInventory`). Backhand's offhand is an extra slot appended to `mainInventory`, so the vanilla capture covers it.
+  `IExtendedEntityProperties` (`mods/ExtendedPropertiesProvider`) are opt-in by id (defaults: Aether
+  `aether_legacy:player_aether`, Adventure Backpacks `abp.property`); a group never visited gets the defaults of a
+  Forge `FakePlayer`. Before every load, inventories the props expose (public no-arg methods returning `IInventory`)
+  are cleared — Aether ignores an empty accessory list and would keep the old ring. After a verified load the
+  **items** (any compound with `id`+`Count`, `Nms#itemsIn`) must match exactly; non-item fields a mod keeps (Aether
+  bed, ABP campfire) are only reported.
 * Backups cover both sides: the leaving profile's previous file on every save, and the live group via
   `SwapEngine#backupLive` (every `backup-do-progresso-atual-minutos`, at most one player per tick, and on quit) →
   `ProfileStore#backupLive`, which writes only to `backups/` (suffix `-atual`) and skips a snapshot whose items, XP,
