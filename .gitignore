@@ -9,3 +9,4 @@ run/
 scripts/teste-servidor/node_modules/
 scripts/teste-servidor/package-lock.json
 /MirrorProgress-*.jar
+/MirrorProgress-*.zip
