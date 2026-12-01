@@ -117,6 +117,8 @@ public final class AdminCommand implements TabExecutor {
         line(s, "&7Separado por grupo: &f" + settings.parts.stream().map(Part::key).collect(Collectors.joining(", ")));
         String mods = plugin.mods().active().stream().map(ModDataProvider::describe).collect(Collectors.joining("; "));
         line(s, "&7Mods: &f" + (mods.isEmpty() ? "nenhum" : mods));
+        plugin.guard().blocked().forEach((group, ids) ->
+            line(s, "&7Bloqueados em &b" + group + "&7: &f" + ids.size() + " bloco(s)/item(ns) de armazenamento compartilhado"));
     }
 
     private void info(CommandSender s, String[] args) {

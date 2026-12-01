@@ -19,7 +19,9 @@ carregado. Ninguém precisa digitar nada: funciona sozinho.
 | 🗡️ Backhand | a mão secundária (é um slot do inventário) |
 | 🪶 Aether | os acessórios |
 | 🎒 Adventure Backpacks | a mochila nas costas (com tudo dentro) |
-| 🧩 Outros dados de mods no jogador | Tinkers, Galacticraft... (você escolhe quais) |
+| 🚀 Galacticraft | máscara, tanques, paraquedas... e o progresso espacial |
+| 🔨 Tinkers' Construct | a mochila (knapsack) e os acessórios |
+| 🧩 Outros dados de mods no jogador | você escolhe quais (veja abaixo) |
 | 🎮 Modo de jogo e /fly | desligados por padrão (o Multiverse costuma cuidar) |
 
 ## 🛡️ Por que é seguro
@@ -47,8 +49,16 @@ Testado com bots no **mesmo Crucible da produção** (staging-67b5303, Java 21) 
 Multiverse: troca de ida e volta, itens com NBT, XP, efeitos, entrar direto em outro grupo, morte com renascimento em
 outro grupo, 10 trocas seguidas, `/ilha criar` e `/ilha casa`, e **`kill -9` no servidor logo depois de uma troca** —
 nada sumiu e nada duplicou. Os inventários de mods do TEOF 6.7 (Baubles Expanded, Cosmetic
-Armor Reworked, Backhand, Aether e Adventure Backpacks) também foram testados com os mods de verdade: cada grupo fica
-com os seus.
+Armor Reworked, Backhand, Aether, Adventure Backpacks, Galacticraft e Tinkers) também foram testados com os mods de
+verdade: cada grupo fica com os seus.
+
+### 🔒 Armazenamento compartilhado no mundo (EnderStorage, Tesseract)
+
+Baús, tanques e bolsas do EnderStorage e o Tesseract do Thermal Expansion guardam as coisas **no mundo**, ligadas por
+uma frequência de cor que vale em todos os mundos — não ficam no jogador, então trocar o inventário não os separa (um
+baú vermelho no SkyBlock abriria o mesmo conteúdo de um vermelho no Mundo Principal). Por isso, nos grupos listados em
+`bloqueios` (por padrão, o `skyblock`), eles não podem ser colocados, abertos nem usados. O ender chest normal do
+Minecraft não precisa disso: ele é do jogador e já é separado por grupo.
 
 ## 🚀 Instalação
 

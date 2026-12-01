@@ -34,6 +34,34 @@ public final class MirrorProgressTeste extends JavaPlugin {
             @SuppressWarnings("deprecation")
             Player p = Bukkit.getPlayerExact(args[1]);
             Object h = p.getClass().getMethod("getHandle").invoke(p);
+            if (args[0].equals("reg")) {
+                Class<?> gd = cls("cpw.mods.fml.common.registry.GameData");
+                List<String> found = new ArrayList<>();
+                for (String r : new String[]{"getBlockRegistry", "getItemRegistry"}) {
+                    Object reg = gd.getMethod(r).invoke(null);
+                    for (Object key : (java.util.Set<?>) reg.getClass().getMethod("getKeys").invoke(reg)) {
+                        if (String.valueOf(key).toLowerCase().contains(args[1].toLowerCase())) {
+                            found.add(r.substring(3, 8) + ":" + key);
+                        }
+                    }
+                }
+                sender.sendMessage(String.join(" ", found));
+                return true;
+            }
+            if (args[0].equals("pedra") || args[0].equals("bloco") || args[0].equals("limpar")) {
+                // relative to the player's feet, in the player's own world: pedra/bloco/limpar <jogador> dx dy dz
+                org.bukkit.block.Block b = p.getLocation().getBlock().getRelative(
+                    Integer.parseInt(args[2]), Integer.parseInt(args[3]), Integer.parseInt(args[4]));
+                if (args[0].equals("pedra")) {
+                    b.setType(Material.STONE);
+                    b.getRelative(0, 1, 0).setType(Material.AIR);
+                } else if (args[0].equals("limpar")) {
+                    b.setType(Material.AIR);
+                    b.getRelative(0, 1, 0).setType(Material.AIR);
+                }
+                sender.sendMessage("bloco " + b.getX() + " " + b.getY() + " " + b.getZ() + " acima=" + b.getRelative(0, 1, 0).getType());
+                return true;
+            }
             if (args[0].equals("put")) {
                 String tag = args[2];
                 inv(baubles(h)).setItem(0, named(Material.GOLD_INGOT, "baubles-" + tag));
@@ -45,6 +73,9 @@ public final class MirrorProgressTeste extends JavaPlugin {
                     .getMethod("get", cls("net.minecraft.entity.player.EntityPlayer")).invoke(null, h);
                 prop.getClass().getMethod("setWearable", cls("net.minecraft.item.ItemStack"))
                     .invoke(prop, nms(named(item("adventurebackpack", "adventureBackpack", Material.CHEST), "mochila-" + tag)));
+                field(h, "GCPlayerStats", "extendedInventory").setItem(0, named(Material.GLASS, "galacticraft-" + tag));
+                field(h, "TConstruct", "knapsack").setItem(0, named(Material.APPLE, "tinkers-" + tag));
+                field(h, "TConstruct", "armor").setItem(0, named(Material.STRING, "tinkersacc-" + tag));
                 sender.sendMessage("colocado " + tag);
             } else {
                 List<String> out = new ArrayList<>();
@@ -56,6 +87,9 @@ public final class MirrorProgressTeste extends JavaPlugin {
                 Object prop = cls("com.darkona.adventurebackpack.playerProperties.BackpackProperty")
                     .getMethod("get", cls("net.minecraft.entity.player.EntityPlayer")).invoke(null, h);
                 out.add("mochila=" + name(bukkit(prop.getClass().getMethod("getWearable").invoke(prop))));
+                out.add("galacticraft=" + name(field(h, "GCPlayerStats", "extendedInventory").getItem(0)));
+                out.add("tinkers=" + name(field(h, "TConstruct", "knapsack").getItem(0)));
+                out.add("tinkersacc=" + name(field(h, "TConstruct", "armor").getItem(0)));
                 sender.sendMessage(String.join(" ", out));
             }
         } catch (Throwable t) {
@@ -86,6 +120,12 @@ public final class MirrorProgressTeste extends JavaPlugin {
         Object pa = cls("com.gildedgames.the_aether.api.AetherAPI").getMethod("get", cls("net.minecraft.entity.player.EntityPlayer")).invoke(null, h);
         Method m = cls("com.gildedgames.the_aether.api.player.IPlayerAether").getMethod("getAccessoryInventory");
         return m.invoke(pa);
+    }
+
+    /** An inventory a mod keeps as a field of its IExtendedEntityProperties (Galacticraft, Tinkers). */
+    private Inventory field(Object h, String props, String field) throws Exception {
+        Object p = h.getClass().getMethod("getExtendedProperties", String.class).invoke(h, props);
+        return inv(p.getClass().getField(field).get(p));
     }
 
     private Inventory inv(Object iinventory) throws Exception {

@@ -58,8 +58,19 @@ mods:
   propriedades-estendidas:
     - "aether_legacy:player_aether"   # Aether: acessórios (testado no TEOF 6.7)
     - "abp.property"                  # Adventure Backpacks: a mochila nas costas (testado no TEOF 6.7)
-  #  - TConstruct
-  #  - GCPlayerStats
+    - "GCPlayerStats"                 # Galacticraft: máscara, tanques, paraquedas... e o progresso espacial
+    - "TConstruct"                    # Tinkers: a mochila (knapsack) e os acessórios
+
+# Blocos e itens que guardam coisas NO MUNDO, compartilhadas entre todos os mundos por
+# uma "frequência" (não ficam no jogador, então trocar o inventário não os separa):
+# um baú do EnderStorage vermelho no SkyBlock abriria o mesmo conteúdo de um vermelho no
+# Mundo Principal. Nos grupos listados aqui, eles não podem ser colocados, abertos nem usados.
+# Nomes como o NEI mostra (Mod:nome) ou o id numérico. Nome desconhecido = aviso no console.
+bloqueios:
+  skyblock:
+    - "EnderStorage:enderChest"      # baú e tanque do EnderStorage (o mesmo bloco)
+    - "EnderStorage:enderPouch"      # a bolsa do EnderStorage
+    - "ThermalExpansion:Tesseract"   # Tesseract do Thermal Expansion
 
 seguranca:
   # Quantas versões antigas de cada perfil guardar em backups/ (o /mp restaurar usa).

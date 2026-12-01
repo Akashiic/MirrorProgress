@@ -7,7 +7,7 @@ roteiro confere pelo que o servidor manda ao cliente que cada grupo tem o seu pr
 |---|---|
 | `cenario.js` | Ida e volta padrão ↔ skyblock (inventário, espada com nome/encantamento, XP, efeitos); entrar direto em outro grupo (o mundo do skyblock descarregado); morrer no skyblock e renascer no padrão; 10 trocas seguidas; `/ilha criar` e `/ilha casa` (se o HoshiekyBlock estiver no servidor). |
 | `cenario-crash.js` | `antes`: prepara, desliga o salvamento e troca de grupo. Mate o servidor com `kill -9`, ligue de novo, e `depois` confere que nada sumiu nem duplicou. |
-| `cenario-mods.js` | Os inventários de mods do modpack TEOF 6.7 (Baubles Expanded, Cosmetic Armor Reworked, Aether, Backhand, Adventure Backpacks): coloca um item marcado em cada slot de mod em cada grupo e confere que cada grupo fica com os seus. Precisa do `plugin-teste/` e dos mods no servidor. |
+| `cenario-mods.js` | Os inventários de mods do modpack TEOF 6.7 (Baubles Expanded, Cosmetic Armor Reworked, Aether, Backhand, Adventure Backpacks, Galacticraft, Tinkers), e o bloqueio do baú do EnderStorage no skyblock (na própria ilha) com ele funcionando no padrão: coloca um item marcado em cada slot de mod em cada grupo e confere que cada grupo fica com os seus. Precisa do `plugin-teste/` e dos mods no servidor. |
 | `plugin-teste/` | Plugin só de teste (nunca vai para produção): `/mptest put|show` coloca e lê itens nos slots de cada mod pela API do próprio mod. `./build.sh` gera o jar. |
 | `mods-exigidos.js` | Descobre os mods que o servidor exige do cliente (lendo a recusa do FML), para os bots entrarem num servidor com mods. |
 | `rcon.py` | Cliente RCON sem dependências (os roteiros mandam comandos ao servidor por ele). |
@@ -19,7 +19,8 @@ roteiro confere pelo que o servidor manda ao cliente que cada grupo tem o seu pr
 2. Em `mods/`: `lwjgl3ify` e `+unimixins-all` (Modrinth). O `java9args.txt` vem do repositório do lwjgl3ify.
 3. Em `plugins/`: `Multiverse-Core` 2.5, `HoshiekyBlock` e `MirrorProgress` (e `MirrorProgressTeste` para o
    `cenario-mods.js`). Para os mods: do modpack, `aether`, `adventurebackpack`, `cosmeticarmorreworked`, `backhand`,
-   `BaublesExpanded`, `CodeChickenCore` e `gtnhlib` em `mods/` (com `-Xmx3G`).
+   `BaublesExpanded`, `CodeChickenCore`, `gtnhlib`, `Galacticraft` (+ `NotEnoughItems`), `TConstruct` (+ `Mantle`),
+   `EnderStorage`, `ThermalExpansion` (+ `ThermalFoundation`, `CoFHCore`, `CoFHLib`) em `mods/` (com `-Xmx4G`).
 4. `eula=true`, e no `server.properties`: `online-mode=false`, `server-port=25599`, `allow-flight=true` (o bot não
    simula física e cai no void), `enable-rcon=true`, `rcon.port=25598`, `rcon.password=teste123`.
 5. Na primeira vez o Crucible baixa as bibliotecas; três vêm de `github.com/juanmuscaria/maven/raw/...` e, se essa

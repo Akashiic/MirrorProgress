@@ -35,11 +35,15 @@ HoshiekyBlock (`hoshieky_ilhas` world = group `skyblock`).
   and Cosmetic Armor Reworked keep their slots in their own files → `mods/InventoryModProvider` (mod API +
   `CraftInventory`). Backhand's offhand is an extra slot appended to `mainInventory`, so the vanilla capture covers it.
   `IExtendedEntityProperties` (`mods/ExtendedPropertiesProvider`) are opt-in by id (defaults: Aether
-  `aether_legacy:player_aether`, Adventure Backpacks `abp.property`); a group never visited gets the defaults of a
-  Forge `FakePlayer`. Before every load, inventories the props expose (public no-arg methods returning `IInventory`)
-  are cleared — Aether ignores an empty accessory list and would keep the old ring. After a verified load the
+  `aether_legacy:player_aether`, Adventure Backpacks `abp.property`, Galacticraft `GCPlayerStats`, Tinkers
+  `TConstruct`); a group never visited gets the defaults of a Forge `FakePlayer`. Before every load, inventories the
+  props expose (public no-arg methods or public fields of type `IInventory`) are cleared — Aether ignores an empty accessory list and would keep the old ring. After a verified load the
   **items** (any compound with `id`+`Count`, `Nms#itemsIn`) must match exactly; non-item fields a mod keeps (Aether
   bed, ABP campfire) are only reported.
+* World-shared storage (EnderStorage chests/tanks/pouches, TE Tesseract) lives in the world by frequency, not on
+  the player, so swapping cannot separate it: `guard/SharedStorageGuard` blocks placing/opening/using the ids in
+  `bloqueios.<grupo>` (registry names resolved with FML's `getId(String)`; `containsKey` is SRG-obfuscated, do not
+  use it). A real per-group separation of frequencies would need a Forge mixin mod, not a plugin.
 * Backups cover both sides: the leaving profile's previous file on every save, and the live group via
   `SwapEngine#backupLive` (every `backup-do-progresso-atual-minutos`, at most one player per tick, and on quit) →
   `ProfileStore#backupLive`, which writes only to `backups/` (suffix `-atual`) and skips a snapshot whose items, XP,

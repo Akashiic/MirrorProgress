@@ -226,16 +226,28 @@ public final class ExtendedPropertiesProvider implements ModDataProvider {
         return Optional.ofNullable(note);
     }
 
+    /**
+     * Empties every inventory the mod exposes publicly: no-argument methods (Aether's {@code getAccessoryInventory})
+     * and fields (Galacticraft's {@code extendedInventory}, Tinkers' {@code knapsack} and {@code armor}).
+     */
     private void clearExposedInventories(Object props) throws Exception {
         Class<?> iinventory = Class.forName("net.minecraft.inventory.IInventory", false, nms.serverLoader());
-        Class<?> craft = Class.forName(nms.craftPackage() + ".inventory.CraftInventory");
+        var wrap = Class.forName(nms.craftPackage() + ".inventory.CraftInventory").getConstructor(iinventory);
+        var seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Object, Boolean>());
         for (var method : props.getClass().getMethods()) {
             if (method.getParameterCount() == 0 && iinventory.isAssignableFrom(method.getReturnType())
                 && !java.lang.reflect.Modifier.isStatic(method.getModifiers())) {
-                Object inventory = method.invoke(props);
-                if (inventory != null) {
-                    ((org.bukkit.inventory.Inventory) craft.getConstructor(iinventory).newInstance(inventory)).clear();
-                }
+                seen.add(method.invoke(props));
+            }
+        }
+        for (var field : props.getClass().getFields()) {
+            if (iinventory.isAssignableFrom(field.getType()) && !java.lang.reflect.Modifier.isStatic(field.getModifiers())) {
+                seen.add(field.get(props));
+            }
+        }
+        for (Object inventory : seen) {
+            if (inventory != null) {
+                ((org.bukkit.inventory.Inventory) wrap.newInstance(inventory)).clear();
             }
         }
     }

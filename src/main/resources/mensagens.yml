@@ -11,6 +11,9 @@ troca:
   falhou: "&cNão deu para trocar seu progresso agora, então você voltou para onde estava. Nada foi perdido."
   modo-seguro: "&cA troca de progresso está em manutenção: não é possível entrar neste mundo agora."
 
+bloqueio:
+  usar: "&cIsso não funciona neste mundo: guarda itens compartilhados com os outros mundos."
+
 comando:
   sem-permissao: "&cVocê não tem permissão."
   jogador-nao-encontrado: "&cJogador não encontrado: {jogador}"

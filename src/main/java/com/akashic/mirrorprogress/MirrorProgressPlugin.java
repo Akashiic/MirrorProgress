@@ -41,6 +41,8 @@ public final class MirrorProgressPlugin extends JavaPlugin {
     private SwapJournal journal;
     private SwapEngine engine;
     private final ModRegistry mods = new ModRegistry();
+    private final com.akashic.mirrorprogress.guard.SharedStorageGuard guard =
+        new com.akashic.mirrorprogress.guard.SharedStorageGuard(this);
     private BukkitTask watchdog;
 
     @Override
@@ -73,6 +75,8 @@ public final class MirrorProgressPlugin extends JavaPlugin {
 
         getServer().getPluginManager().registerEvents(new PlayerListener(this), this);
         getServer().getPluginManager().registerEvents(new ReadOnlyView.Guard(), this);
+        getServer().getPluginManager().registerEvents(guard, this);
+        rebuildGuard();
         PluginCommand command = getCommand("mirrorprogress");
         if (command != null) {
             AdminCommand admin = new AdminCommand(this);
@@ -126,6 +130,7 @@ public final class MirrorProgressPlugin extends JavaPlugin {
                     getDataFolder().toPath()), journal);
             }
         }
+        rebuildGuard();
         startWatchdog();
         if (engine != null) {
             for (Player player : Bukkit.getOnlinePlayers()) {
@@ -152,6 +157,19 @@ public final class MirrorProgressPlugin extends JavaPlugin {
                 + " corrigir e usar /mp recarregar.");
             return null;
         }
+    }
+
+    private void rebuildGuard() {
+        if (settings == null) {
+            return;
+        }
+        for (String unknown : guard.rebuild(settings.blocked, getLogger())) {
+            getLogger().warning("bloqueios: '" + unknown + "' não existe neste servidor (mod ausente ou nome errado)");
+        }
+    }
+
+    public com.akashic.mirrorprogress.guard.SharedStorageGuard guard() {
+        return guard;
     }
 
     private void startWatchdog() {

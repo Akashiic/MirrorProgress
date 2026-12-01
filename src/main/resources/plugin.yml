@@ -17,3 +17,6 @@ permissions:
   mirrorprogress.admin:
     description: Usar o /mirrorprogress.
     default: op
+  mirrorprogress.bloqueios.ignorar:
+    description: Usar os blocos e itens de "bloqueios" mesmo nos grupos onde são bloqueados.
+    default: false

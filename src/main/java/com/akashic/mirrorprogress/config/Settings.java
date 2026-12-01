@@ -22,6 +22,8 @@ public final class Settings {
     public final int backupsPerProfile;
     public final int watchdogTicks;
     public final int liveBackupMinutes;
+    /** group id → registry names that cannot be used there (world-shared storage). */
+    public final java.util.Map<String, List<String>> blocked;
     public final boolean journal;
     public final boolean notifyOnSwap;
     public final boolean notifyInActionBar;
@@ -65,6 +67,18 @@ public final class Settings {
         extendedProperties = List.copyOf(config.getStringList("mods.propriedades-estendidas"));
         backupsPerProfile = Math.max(1, config.getInt("seguranca.backups-por-perfil", 15));
         watchdogTicks = Math.max(1, config.getInt("seguranca.verificacao-ticks", 1));
+        var bans = new java.util.LinkedHashMap<String, List<String>>();
+        ConfigurationSection banSection = config.getConfigurationSection("bloqueios");
+        if (banSection != null) {
+            for (String group : banSection.getKeys(false)) {
+                if (groups.byId(group) == null) {
+                    warnings.add("bloqueios." + group + ": esse grupo não existe em 'grupos'");
+                    continue;
+                }
+                bans.put(group, List.copyOf(banSection.getStringList(group)));
+            }
+        }
+        blocked = java.util.Collections.unmodifiableMap(bans);
         liveBackupMinutes = Math.max(0, config.getInt("seguranca.backup-do-progresso-atual-minutos", 10));
         journal = config.getBoolean("seguranca.registro-de-trocas", true);
         notifyOnSwap = config.getBoolean("avisos.ao-trocar", true);
