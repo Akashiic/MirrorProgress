@@ -64,7 +64,7 @@ public final class MirrorProgressPlugin extends JavaPlugin {
         journal = new SwapJournal(getDataFolder().toPath(), getLogger(), settings == null || settings.journal);
 
         if (settings != null && nms != null) {
-            mods.rebuild(nms, settings);
+            mods.rebuild(nms, settings, getDataFolder().toPath());
             LiveMarker marker = LiveMarker.create(nms, getDataFolder().toPath());
             engine = new SwapEngine(this, new PlayerStateIO(nms), store, marker, journal);
             if (!nms.hasForgeEntityData()) {
@@ -124,7 +124,7 @@ public final class MirrorProgressPlugin extends JavaPlugin {
             getLogger().warning(warning);
         }
         if (nms != null) {
-            mods.rebuild(nms, fresh);
+            mods.rebuild(nms, fresh, getDataFolder().toPath());
             if (engine == null) {
                 engine = new SwapEngine(this, new PlayerStateIO(nms), store, LiveMarker.create(nms,
                     getDataFolder().toPath()), journal);

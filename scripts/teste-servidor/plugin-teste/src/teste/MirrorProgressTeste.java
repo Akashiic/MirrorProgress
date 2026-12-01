@@ -62,6 +62,28 @@ public final class MirrorProgressTeste extends JavaPlugin {
                 sender.sendMessage("bloco " + b.getX() + " " + b.getY() + " " + b.getZ() + " acima=" + b.getRelative(0, 1, 0).getType());
                 return true;
             }
+            if (args[0].equals("estado")) {
+                // estado <jogador> <android|vampiro|lobisomem|pesquisa> -> transforms the player in the mod's own way
+                switch (args[2]) {
+                    case "android" -> androidProps(h).getClass().getMethod("setAndroid", boolean.class).invoke(androidProps(h), true);
+                    case "vampiro" -> witchery(h).getClass().getMethod("setVampireLevel", int.class).invoke(witchery(h), 3);
+                    case "lobisomem" -> witchery(h).getClass().getMethod("setWerewolfLevel", int.class).invoke(witchery(h), 2);
+                    case "pesquisa" -> cls("thaumcraft.common.lib.research.ResearchManager")
+                        .getMethod("completeResearchUnsaved", String.class, String.class).invoke(null, p.getName(), research());
+                    default -> throw new IllegalArgumentException(args[2]);
+                }
+                sender.sendMessage("estado " + args[2]);
+                return true;
+            }
+            if (args[0].equals("estados")) {
+                boolean android = (Boolean) androidProps(h).getClass().getMethod("isAndroid").invoke(androidProps(h));
+                int vampire = (Integer) witchery(h).getClass().getMethod("getVampireLevel").invoke(witchery(h));
+                int werewolf = (Integer) witchery(h).getClass().getMethod("getWerewolfLevel").invoke(witchery(h));
+                boolean research = (Boolean) cls("thaumcraft.common.lib.research.ResearchManager")
+                    .getMethod("isResearchComplete", String.class, String.class).invoke(null, p.getName(), research());
+                sender.sendMessage("android=" + android + " vampiro=" + vampire + " lobisomem=" + werewolf + " pesquisa=" + research);
+                return true;
+            }
             if (args[0].equals("put")) {
                 String tag = args[2];
                 inv(baubles(h)).setItem(0, named(Material.GOLD_INGOT, "baubles-" + tag));
@@ -105,6 +127,33 @@ public final class MirrorProgressTeste extends JavaPlugin {
         } catch (ClassNotFoundException e) {
             return Class.forName(name, true, Thread.currentThread().getContextClassLoader());
         }
+    }
+
+    private Object androidProps(Object h) throws Exception {
+        return h.getClass().getMethod("getExtendedProperties", String.class).invoke(h, "AndroidPlayer");
+    }
+
+    private Object witchery(Object h) throws Exception {
+        return h.getClass().getMethod("getExtendedProperties", String.class).invoke(h, "WitcheryExtendedPlayer");
+    }
+
+    /** A Thaumcraft research that is not given to new players: ALUMENTUM, or the first one that is not automatic. */
+    private String research() throws Exception {
+        java.util.Map<?, ?> categories = (java.util.Map<?, ?>) cls("thaumcraft.api.research.ResearchCategories")
+            .getField("researchCategories").get(null);
+        String fallback = null;
+        for (Object category : categories.values()) {
+            java.util.Map<?, ?> research = (java.util.Map<?, ?>) category.getClass().getField("research").get(category);
+            if (research.containsKey("ALUMENTUM")) {
+                return "ALUMENTUM";
+            }
+            for (Object item : research.values()) {
+                if (fallback == null && !(Boolean) item.getClass().getMethod("isAutoUnlock").invoke(item)) {
+                    fallback = (String) item.getClass().getField("key").get(item);
+                }
+            }
+        }
+        return fallback;
     }
 
     private Object baubles(Object h) throws Exception {

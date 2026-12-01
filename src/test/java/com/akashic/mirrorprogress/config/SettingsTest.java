@@ -29,8 +29,10 @@ class SettingsTest {
         assertTrue(s.parts.contains(Part.BED));
         assertFalse(s.parts.contains(Part.GAME_MODE));
         assertTrue(s.baubles);
-        assertEquals(java.util.List.of("aether_legacy:player_aether", "abp.property", "GCPlayerStats", "TConstruct"), s.extendedProperties);
+        assertEquals(java.util.List.of("aether_legacy:player_aether", "abp.property", "GCPlayerStats", "TConstruct",
+            "AndroidPlayer", "WitcheryExtendedPlayer"), s.extendedProperties);
         assertTrue(s.cosmeticArmor);
+        assertTrue(s.thaumcraft);
         assertEquals(java.util.List.of("EnderStorage:enderChest", "EnderStorage:enderPouch", "ThermalExpansion:Tesseract"), s.blocked.get("skyblock"));
         assertEquals(10, s.liveBackupMinutes);
         assertTrue(s.warnings.isEmpty());

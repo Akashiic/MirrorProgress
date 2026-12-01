@@ -18,6 +18,7 @@ public final class Settings {
     public final Set<Part> parts;
     public final boolean baubles;
     public final boolean cosmeticArmor;
+    public final boolean thaumcraft;
     public final List<String> extendedProperties;
     public final int backupsPerProfile;
     public final int watchdogTicks;
@@ -64,6 +65,7 @@ public final class Settings {
 
         baubles = config.getBoolean("mods.baubles", true);
         cosmeticArmor = config.getBoolean("mods.armadura-cosmetica", true);
+        thaumcraft = config.getBoolean("mods.thaumcraft", true);
         extendedProperties = List.copyOf(config.getStringList("mods.propriedades-estendidas"));
         backupsPerProfile = Math.max(1, config.getInt("seguranca.backups-por-perfil", 15));
         watchdogTicks = Math.max(1, config.getInt("seguranca.verificacao-ticks", 1));

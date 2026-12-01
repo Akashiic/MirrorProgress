@@ -12,7 +12,7 @@ public final class ModRegistry {
     private List<ModDataProvider> active = Collections.emptyList();
     private ExtendedPropertiesProvider extended;
 
-    public void rebuild(Nms nms, Settings settings) {
+    public void rebuild(Nms nms, Settings settings, java.nio.file.Path dataFolder) {
         List<ModDataProvider> list = new ArrayList<>();
         extended = null;
         if (nms != null) {
@@ -26,6 +26,12 @@ public final class ModRegistry {
                 InventoryModProvider cosmetic = InventoryModProvider.cosmeticArmor(nms);
                 if (cosmetic != null) {
                     list.add(cosmetic);
+                }
+            }
+            if (settings.thaumcraft) {
+                ThaumcraftProvider thaumcraft = ThaumcraftProvider.detect(nms, dataFolder);
+                if (thaumcraft != null) {
+                    list.add(thaumcraft);
                 }
             }
             extended = ExtendedPropertiesProvider.detect(nms, settings.extendedProperties);

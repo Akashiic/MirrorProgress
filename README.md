@@ -21,6 +21,9 @@ carregado. Ninguém precisa digitar nada: funciona sozinho.
 | 🎒 Adventure Backpacks | a mochila nas costas (com tudo dentro) |
 | 🚀 Galacticraft | máscara, tanques, paraquedas... e o progresso espacial |
 | 🔨 Tinkers' Construct | a mochila (knapsack) e os acessórios |
+| 🤖 Matter Overdrive | ser android (energia, habilidades, peças): android num grupo, humano no outro |
+| 🧛 Witchery | vampiro e lobisomem e seus níveis, por grupo |
+| 📖 Thaumcraft | pesquisas, aspectos e seus pontos, itens escaneados e warp |
 | 🧩 Outros dados de mods no jogador | você escolhe quais (veja abaixo) |
 | 🎮 Modo de jogo e /fly | desligados por padrão (o Multiverse costuma cuidar) |
 
@@ -50,7 +53,9 @@ Multiverse: troca de ida e volta, itens com NBT, XP, efeitos, entrar direto em o
 outro grupo, 10 trocas seguidas, `/ilha criar` e `/ilha casa`, e **`kill -9` no servidor logo depois de uma troca** —
 nada sumiu e nada duplicou. Os inventários de mods do TEOF 6.7 (Baubles Expanded, Cosmetic
 Armor Reworked, Backhand, Aether, Adventure Backpacks, Galacticraft e Tinkers) também foram testados com os mods de
-verdade: cada grupo fica com os seus.
+verdade: cada grupo fica com os seus. Ser android (Matter Overdrive), vampiro ou lobisomem (Witchery) e as
+pesquisas do Thaumcraft também são por grupo: android no Mundo Principal é humano no SkyBlock, e quem vira lobisomem
+no SkyBlock continua normal no Mundo Principal.
 
 ### 🔒 Armazenamento compartilhado no mundo (EnderStorage, Tesseract)
 

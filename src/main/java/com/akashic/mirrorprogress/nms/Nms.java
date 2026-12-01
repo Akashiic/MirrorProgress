@@ -47,6 +47,8 @@ public final class Nms {
     private final MethodHandle listElementType;
     private final MethodHandle listCompoundAt;
     private final Class<?> listClass;
+    private final MethodHandle getTagList;
+    private final MethodHandle getShort;
     private final Class<?> entityClass;
     private final Class<?> compoundClass;
     private final ClassLoader serverLoader;
@@ -89,6 +91,9 @@ public final class Nms {
             setLong = Reflect.handle(compoundClass, false, void.class, new Class<?>[]{String.class, long.class},
                 "func_74772_a", "setLong");
             listClass = Class.forName("net.minecraft.nbt.NBTTagList", false, serverLoader);
+            getTagList = Reflect.handle(compoundClass, false, listClass, new Class<?>[]{String.class, int.class},
+                "func_150295_c", "getTagList");
+            getShort = Reflect.handle(compoundClass, false, short.class, key, "func_74765_d", "getShort");
             keySet = Reflect.handle(compoundClass, false, java.util.Set.class, new Class<?>[0], "func_150296_c", "getKeySet");
             getTag = Reflect.handle(compoundClass, false, nbtBase, key, "func_74781_a", "getTag");
             tagId = Reflect.handle(nbtBase, false, byte.class, new Class<?>[0], "func_74732_a", "getId");
@@ -288,6 +293,29 @@ public final class Nms {
             throw e;
         } catch (Throwable t) {
             throw failure("percorrer NBT", t);
+        }
+    }
+
+    /** The compounds of a list stored under {@code key} (empty when missing). */
+    public java.util.List<Object> compoundList(Object compound, String key) throws NmsException {
+        try {
+            Object list = (Object) getTagList.invokeExact(compound, (Object) key, (Object) 10);
+            int size = (Integer) (Object) listSize.invokeExact(list);
+            var out = new java.util.ArrayList<Object>(size);
+            for (int i = 0; i < size; i++) {
+                out.add((Object) listCompoundAt.invokeExact(list, (Object) i));
+            }
+            return out;
+        } catch (Throwable t) {
+            throw failure("getTagList", t);
+        }
+    }
+
+    public short getShort(Object compound, String key) throws NmsException {
+        try {
+            return (Short) (Object) getShort.invokeExact(compound, (Object) key);
+        } catch (Throwable t) {
+            throw failure("getShort", t);
         }
     }
 

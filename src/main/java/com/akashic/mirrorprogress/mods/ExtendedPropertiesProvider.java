@@ -205,6 +205,7 @@ public final class ExtendedPropertiesProvider implements ModDataProvider {
         } catch (Throwable t) {
             throw rethrow("loadNBTData(" + id + ")", t);
         }
+        syncToClient(props);
         lastNote = null;
         if (verify) {
             Object expected = nms.fromBase64(encoded);
@@ -224,6 +225,41 @@ public final class ExtendedPropertiesProvider implements ModDataProvider {
         String note = lastDryRunNote;
         lastDryRunNote = null;
         return Optional.ofNullable(note);
+    }
+
+    /**
+     * Tells the client about the new data, the way the mod itself does: a public {@code sync()} (Witchery) or
+     * {@code sync(EnumSet)} with every value of the enum (Matter Overdrive). Without it the player would keep seeing
+     * the old state (still a vampire, still an android) until they log in again. Mods without such a method sync on
+     * their own or on the next login.
+     */
+    private void syncToClient(Object props) {
+        for (var method : props.getClass().getMethods()) {
+            try {
+                if (!method.getName().equals("sync") || java.lang.reflect.Modifier.isStatic(method.getModifiers())) {
+                    continue;
+                }
+                Class<?>[] params = method.getParameterTypes();
+                if (params.length == 0) {
+                    method.invoke(props);
+                    return;
+                }
+                if (params.length == 1 && params[0] == java.util.EnumSet.class
+                    && method.getGenericParameterTypes()[0] instanceof java.lang.reflect.ParameterizedType type
+                    && type.getActualTypeArguments()[0] instanceof Class<?> element && element.isEnum()) {
+                    method.invoke(props, enumSetOfAll(element));
+                    return;
+                }
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                // a failed visual sync never fails the swap: the data itself is already in place
+                return;
+            }
+        }
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static java.util.EnumSet<?> enumSetOfAll(Class<?> element) {
+        return java.util.EnumSet.allOf((Class) element);
     }
 
     /**

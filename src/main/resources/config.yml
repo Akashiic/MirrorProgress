@@ -52,6 +52,8 @@ mods:
   baubles: true
   # A armadura cosmética do Cosmetic Armor Reworked. Ignorado se o mod não existir.
   armadura-cosmetica: true
+  # Thaumcraft: pesquisas, aspectos, itens escaneados e warp. Ignorado se o mod não existir.
+  thaumcraft: true
   # Dados que mods guardam no jogador (IExtendedEntityProperties do Forge):
   # mochilas do Tinkers, estatísticas do Galacticraft, Aether, Matter Overdrive...
   # Use /mp diagnostico <jogador> para ver os ids que existem no seu servidor e
@@ -62,6 +64,8 @@ mods:
     - "abp.property"                  # Adventure Backpacks: a mochila nas costas (testado no TEOF 6.7)
     - "GCPlayerStats"                 # Galacticraft: máscara, tanques, paraquedas... e o progresso espacial
     - "TConstruct"                    # Tinkers: a mochila (knapsack) e os acessórios
+    - "AndroidPlayer"                 # Matter Overdrive: ser android, energia, habilidades e peças
+    - "WitcheryExtendedPlayer"        # Witchery: vampiro, lobisomem e seus níveis
 
 # Blocos e itens que guardam coisas NO MUNDO, compartilhadas entre todos os mundos por
 # uma "frequência" (não ficam no jogador, então trocar o inventário não os separa):

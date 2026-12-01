@@ -37,10 +37,17 @@ HoshiekyBlock (`hoshieky_ilhas` world = group `skyblock`).
   `CraftInventory`). Backhand's offhand is an extra slot appended to `mainInventory`, so the vanilla capture covers it.
   `IExtendedEntityProperties` (`mods/ExtendedPropertiesProvider`) are opt-in by id (defaults: Aether
   `aether_legacy:player_aether`, Adventure Backpacks `abp.property`, Galacticraft `GCPlayerStats`, Tinkers
-  `TConstruct`); a group never visited gets the defaults of a Forge `FakePlayer`. Before every load, inventories the
+  `TConstruct`, Matter Overdrive `AndroidPlayer`, Witchery `WitcheryExtendedPlayer`); after a load the props' own
+  `sync()` / `sync(EnumSet<all>)` is called so the client sees the new form (vampire, android) at once; a group never visited gets the defaults of a Forge `FakePlayer`. Before every load, inventories the
   props expose (public no-arg methods or public fields of type `IInventory`) are cleared — Aether ignores an empty accessory list and would keep the old ring. After a verified load the
   **items** (any compound with `id`+`Count`, `Nms#itemsIn`) must match exactly; non-item fields a mod keeps (Aether
   bed, ABP campfire) are only reported.
+* Thaumcraft research lives in `PlayerKnowledge` by player name and its own `.thaum` file → `mods/ThaumcraftProvider`
+  uses Thaumcraft's `savePlayerData`/`loadPlayerData` on a temp file after `wipePlayerKnowledge`, a fresh group gets
+  primal aspects + auto-unlock research, then the login sync packets are sent. Those packets re-roll the aspect pools
+  on the server, so the saved pools are restored **after** them and `PacketSyncAspects` is sent again.
+* In the test server, Witchery crashes on any player death (its potions are not registered without the pack's
+  config); that is the environment, not the plugin (`cenario.js` passes without Witchery).
 * World-shared storage (EnderStorage chests/tanks/pouches, TE Tesseract) lives in the world by frequency, not on
   the player, so swapping cannot separate it: `guard/SharedStorageGuard` blocks placing/opening/using the ids in
   `bloqueios.<grupo>` (registry names resolved with FML's `getId(String)`; `containsKey` is SRG-obfuscated, do not
