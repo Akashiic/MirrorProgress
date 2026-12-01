@@ -1,0 +1,364 @@
+package com.akashic.mirrorprogress.command;
+
+import com.akashic.mirrorprogress.MirrorProgressPlugin;
+import com.akashic.mirrorprogress.config.Settings;
+import com.akashic.mirrorprogress.group.WorldGroup;
+import com.akashic.mirrorprogress.mods.ExtendedPropertiesProvider;
+import com.akashic.mirrorprogress.mods.ModDataProvider;
+import com.akashic.mirrorprogress.profile.Profile;
+import com.akashic.mirrorprogress.profile.ProfileStore;
+import java.nio.file.Path;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.World;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabExecutor;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+
+/**
+ * {@code /mirrorprogress} (or {@code /mp}): status, info, ver, diagnostico, backups, restaurar, recarregar.
+ * Staff only; players never need a command, the system works by itself.
+ */
+public final class AdminCommand implements TabExecutor {
+
+    private static final List<String> SUBCOMMANDS =
+        Arrays.asList("status", "info", "ver", "diagnostico", "backups", "restaurar", "recarregar");
+
+    private final MirrorProgressPlugin plugin;
+
+    public AdminCommand(MirrorProgressPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!sender.hasPermission("mirrorprogress.admin")) {
+            plugin.messages().send(sender, "comando.sem-permissao");
+            return true;
+        }
+        String sub = args.length == 0 ? "status" : args[0].toLowerCase(Locale.ROOT);
+        try {
+            switch (sub) {
+                case "status":
+                    status(sender);
+                    break;
+                case "info":
+                    info(sender, args);
+                    break;
+                case "ver":
+                    view(sender, args);
+                    break;
+                case "diagnostico":
+                    diagnose(sender, args);
+                    break;
+                case "backups":
+                    backups(sender, args);
+                    break;
+                case "restaurar":
+                    restore(sender, args);
+                    break;
+                case "recarregar":
+                    String error = plugin.reload();
+                    if (error == null) {
+                        plugin.messages().send(sender, "comando.recarregado");
+                    } else {
+                        plugin.messages().send(sender, "comando.recarregar-erro", "erro", error);
+                    }
+                    break;
+                default:
+                    help(sender, label);
+            }
+        } catch (Exception e) {
+            sender.sendMessage(ChatColor.RED + "Erro: " + e.getMessage());
+            plugin.getLogger().log(java.util.logging.Level.WARNING, "/" + label + " " + String.join(" ", args), e);
+        }
+        return true;
+    }
+
+    private void help(CommandSender s, String label) {
+        line(s, "&b/" + label + " status &7- grupos, mundos e o que está ligado");
+        line(s, "&b/" + label + " info <jogador> &7- em que grupo ele está e os perfis guardados");
+        line(s, "&b/" + label + " ver <jogador> <grupo> [bau] &7- ver o inventário guardado (só leitura)");
+        line(s, "&b/" + label + " diagnostico <jogador> [testar] &7- dados de mods no jogador");
+        line(s, "&b/" + label + " backups <jogador> <grupo> &7- versões antigas do perfil");
+        line(s, "&b/" + label + " restaurar <jogador> <grupo> <n> &7- voltar o perfil para o backup n");
+        line(s, "&b/" + label + " recarregar &7- reler config.yml e mensagens.yml");
+    }
+
+    private void status(CommandSender s) {
+        Settings settings = plugin.settings();
+        line(s, "&b&lMirrorProgress &7v" + plugin.getDescription().getVersion());
+        if (settings == null) {
+            line(s, "&cconfig.yml com erro: trocas entre mundos bloqueadas até corrigir (/mp recarregar)");
+            return;
+        }
+        line(s, "&7Itens: " + (plugin.nms() != null ? "&aNBT completo (itens de mods preservados)"
+            : "&cmodo seguro - troca entre grupos bloqueada (veja o console)"));
+        if (plugin.engine() != null) {
+            line(s, "&7Marcador: &f" + plugin.engine().marker().describe());
+        }
+        for (WorldGroup group : settings.groups.groups()) {
+            List<String> worlds = new ArrayList<>();
+            for (World world : Bukkit.getWorlds()) {
+                if (settings.groups.groupOf(world.getName()) == group) {
+                    worlds.add(world.getName());
+                }
+            }
+            int online = 0;
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                if (plugin.engine() != null && group.id().equals(plugin.engine().liveGroup(p.getUniqueId()))) {
+                    online++;
+                }
+            }
+            line(s, "&b" + group.id() + " &7(" + group.displayName() + ")"
+                + (group == settings.groups.defaultGroup() ? " &8[padrão]" : "")
+                + " &7- " + online + " online - mundos: &f" + (worlds.isEmpty() ? "nenhum carregado" : String.join(", ", worlds)));
+        }
+        List<String> parts = new ArrayList<>();
+        for (com.akashic.mirrorprogress.profile.Part part : settings.parts) {
+            parts.add(part.key());
+        }
+        line(s, "&7Separado por grupo: &f" + String.join(", ", parts));
+        List<String> mods = new ArrayList<>();
+        for (ModDataProvider mod : plugin.mods().active()) {
+            mods.add(mod.describe());
+        }
+        line(s, "&7Mods: &f" + (mods.isEmpty() ? "nenhum" : String.join("; ", mods)));
+    }
+
+    private void info(CommandSender s, String[] args) {
+        require(args, 2, "info <jogador>");
+        OfflinePlayer target = player(args[1]);
+        UUID id = target.getUniqueId();
+        line(s, "&b" + target.getName() + " &8(" + id + ")");
+        if (target.isOnline() && plugin.engine() != null) {
+            Player online = target.getPlayer();
+            line(s, "&7Agora: no mundo &f" + online.getWorld().getName() + "&7, com o progresso de &b"
+                + plugin.engine().liveGroup(id)
+                + (plugin.engine().isQuarantined(id) ? " &c(bloqueado até reconectar)" : ""));
+        }
+        SimpleDateFormat date = new SimpleDateFormat("dd/MM/yyyy HH:mm");
+        String liveGroup = target.isOnline() && plugin.engine() != null ? plugin.engine().liveGroup(id) : null;
+        for (String group : plugin.store().groupsWithProfile(id)) {
+            if (group.equals(liveGroup)) {
+                line(s, "&7Perfil de &b" + group + "&7: em uso agora (o progresso real está com o jogador)");
+                continue;
+            }
+            try {
+                Profile p = plugin.store().load(group, id);
+                line(s, "&7Perfil guardado em &b" + group + "&7: " + p.itemCount() + " itens, nível " + p.level
+                    + ", salvo em " + date.format(new Date(p.savedAt))
+                    + (p.orphans.isEmpty() ? "" : " &e(" + p.orphans.size() + " órfãos)"));
+            } catch (ProfileStore.ProfileException e) {
+                line(s, "&cPerfil de " + group + " ilegível: " + e.getMessage());
+            }
+        }
+    }
+
+    private void view(CommandSender s, String[] args) throws Exception {
+        require(args, 3, "ver <jogador> <grupo> [bau]");
+        if (!(s instanceof Player)) {
+            throw new IllegalArgumentException("só dentro do jogo");
+        }
+        if (plugin.nms() == null) {
+            throw new IllegalArgumentException("modo seguro: os itens não podem ser lidos");
+        }
+        OfflinePlayer target = player(args[1]);
+        String group = args[2];
+        boolean chest = args.length > 3;
+        if (target.isOnline() && plugin.engine() != null
+            && group.equals(plugin.engine().liveGroup(target.getUniqueId()))) {
+            Player live = target.getPlayer();
+            line(s, "&7" + target.getName() + " está jogando com esse progresso agora: mostrando o inventário real.");
+            ((Player) s).openInventory(chest ? live.getEnderChest() : live.getInventory());
+            return;
+        }
+        Profile p = plugin.store().load(group, target.getUniqueId());
+        if (p == null) {
+            throw new IllegalArgumentException(target.getName() + " não tem perfil guardado em " + group);
+        }
+        Inventory view = Bukkit.createInventory(new ReadOnlyView(), 54,
+            ChatColor.DARK_AQUA + shorten(target.getName() + " - " + group + (chest ? " (baú)" : "")));
+        if (chest) {
+            fill(view, p.enderChest, 0);
+        } else {
+            fill(view, p.inventory, 0);
+            fill(view, p.armor, 45);
+            int slot = 49;
+            for (String encoded : p.overflow) {
+                if (slot < 54) {
+                    ItemStack item = plugin.nms().decodeItem(encoded);
+                    view.setItem(slot++, item);
+                }
+            }
+        }
+        ((Player) s).openInventory(view);
+    }
+
+    private void fill(Inventory view, Map<Integer, String> slots, int offset) throws Exception {
+        for (Map.Entry<Integer, String> e : slots.entrySet()) {
+            int slot = offset + e.getKey();
+            if (slot >= 0 && slot < view.getSize()) {
+                view.setItem(slot, plugin.nms().decodeItem(e.getValue()));
+            }
+        }
+    }
+
+    private void diagnose(CommandSender s, String[] args) throws Exception {
+        require(args, 2, "diagnostico <jogador> [testar]");
+        Player target = online(args[1]);
+        if (target == null) {
+            throw new IllegalArgumentException("o jogador precisa estar online");
+        }
+        ExtendedPropertiesProvider extended = plugin.mods().extended();
+        if (extended == null) {
+            line(s, "&cSem Forge (ou modo seguro): não há dados de mods para listar.");
+            return;
+        }
+        boolean test = args.length > 2 && args[2].equalsIgnoreCase("testar");
+        List<String> ids = extended.listIds(target);
+        line(s, "&b" + ids.size() + " dados de mods em " + target.getName() + ":");
+        for (String id : ids) {
+            boolean chosen = extended.configuredIds().contains(id);
+            String result = "";
+            if (test) {
+                String problem = extended.dryRun(target, id);
+                result = problem == null ? " &a✔ seguro" : " &c✖ " + problem;
+            }
+            line(s, " &7- &f" + id + (chosen ? " &b[separado por grupo]" : "") + result);
+        }
+        if (!test) {
+            line(s, "&7Use &b/mp diagnostico " + target.getName() + " testar &7para saber quais são seguros"
+                + " (o teste não muda nada no jogador).");
+        }
+    }
+
+    private void backups(CommandSender s, String[] args) throws Exception {
+        require(args, 3, "backups <jogador> <grupo>");
+        OfflinePlayer target = player(args[1]);
+        List<Path> list = plugin.store().backups(args[2], target.getUniqueId());
+        if (list.isEmpty()) {
+            line(s, "&7Nenhum backup de " + target.getName() + " em " + args[2] + ".");
+            return;
+        }
+        line(s, "&bBackups de " + target.getName() + " em " + args[2] + " &7(1 = mais novo):");
+        for (int i = 0; i < list.size(); i++) {
+            String summary;
+            try {
+                Profile p = plugin.store().readBackup(list.get(i), args[2], target.getUniqueId());
+                summary = p.itemCount() + " itens, nível " + p.level;
+            } catch (ProfileStore.ProfileException e) {
+                summary = "&cilegível";
+            }
+            line(s, " &b" + (i + 1) + " &7- " + list.get(i).getFileName().toString().replace(".yml", "") + " &8(" + summary + "&8)");
+        }
+    }
+
+    private void restore(CommandSender s, String[] args) throws Exception {
+        require(args, 4, "restaurar <jogador> <grupo> <n>");
+        Player target = online(args[1]);
+        if (target == null) {
+            throw new IllegalArgumentException("o jogador precisa estar online (o progresso dele pode estar no"
+                + " arquivo do Minecraft, que só muda com ele no servidor)");
+        }
+        if (plugin.engine() == null) {
+            throw new IllegalArgumentException("o sistema está em modo seguro");
+        }
+        String group = args[2];
+        List<Path> list = plugin.store().backups(group, target.getUniqueId());
+        int n = Integer.parseInt(args[3]);
+        if (n < 1 || n > list.size()) {
+            throw new IllegalArgumentException("backup " + n + " não existe (há " + list.size() + ")");
+        }
+        Profile backup = plugin.store().readBackup(list.get(n - 1), group, target.getUniqueId());
+        backup.savedAt = System.currentTimeMillis();
+        if (group.equals(plugin.engine().liveGroup(target.getUniqueId()))) {
+            plugin.engine().replaceLive(target, backup);
+            line(s, "&aO progresso atual de " + target.getName() + " em " + group + " foi trocado pelo backup " + n
+                + " (o que ele tinha virou um backup novo).");
+        } else {
+            plugin.store().save(backup);
+            line(s, "&aPerfil de " + target.getName() + " em " + group + " restaurado para o backup " + n
+                + "; vale quando ele entrar em " + group + ".");
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private OfflinePlayer player(String name) {
+        Player online = online(name);
+        if (online != null) {
+            return online;
+        }
+        OfflinePlayer offline = Bukkit.getOfflinePlayer(name);
+        if (offline == null || !offline.hasPlayedBefore()) {
+            throw new IllegalArgumentException("jogador não encontrado: " + name);
+        }
+        return offline;
+    }
+
+    /** Names are deprecated in 1.7.10 (the UUID transition), but staff type names. */
+    @SuppressWarnings("deprecation")
+    private static Player online(String name) {
+        return Bukkit.getPlayerExact(name);
+    }
+
+    private static void require(String[] args, int count, String usage) {
+        if (args.length < count) {
+            throw new IllegalArgumentException("use /mp " + usage);
+        }
+    }
+
+    private static void line(CommandSender s, String text) {
+        s.sendMessage(ChatColor.translateAlternateColorCodes('&', text));
+    }
+
+    /** 1.7.10 inventory titles are limited to 32 characters. */
+    private static String shorten(String title) {
+        return title.length() > 30 ? title.substring(0, 30) : title;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (!sender.hasPermission("mirrorprogress.admin")) {
+            return Collections.emptyList();
+        }
+        List<String> options = new ArrayList<>();
+        if (args.length == 1) {
+            options.addAll(SUBCOMMANDS);
+        } else if (args.length == 2 && !args[0].equalsIgnoreCase("recarregar") && !args[0].equalsIgnoreCase("status")) {
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                options.add(p.getName());
+            }
+        } else if (args.length == 3 && Arrays.asList("ver", "backups", "restaurar").contains(args[0].toLowerCase(Locale.ROOT))
+            && plugin.settings() != null) {
+            for (WorldGroup group : plugin.settings().groups.groups()) {
+                options.add(group.id());
+            }
+        } else if (args.length == 3 && args[0].equalsIgnoreCase("diagnostico")) {
+            options.add("testar");
+        } else if (args.length == 4 && args[0].equalsIgnoreCase("ver")) {
+            options.add("bau");
+        }
+        String prefix = args[args.length - 1].toLowerCase(Locale.ROOT);
+        List<String> matches = new ArrayList<>();
+        for (String option : options) {
+            if (option.toLowerCase(Locale.ROOT).startsWith(prefix)) {
+                matches.add(option);
+            }
+        }
+        return matches;
+    }
+}

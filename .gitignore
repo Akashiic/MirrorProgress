@@ -1,0 +1,10 @@
+.gradle/
+build/
+out/
+run/
+*.iml
+.idea/
+.vscode/
+*.log
+scripts/teste-servidor/node_modules/
+scripts/teste-servidor/package-lock.json

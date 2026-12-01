@@ -1,0 +1,19 @@
+# Textos do MirrorProgress. Cores com &. Uma mensagem vazia ("") não é enviada.
+# {grupo} = nome do grupo, {jogador} = nome do jogador.
+
+prefixo: "&8[&bMirror&3Progress&8] &r"
+
+troca:
+  carregado: "&b✦ &fProgresso de &b{grupo} &fcarregado"
+  primeira-vez: "&b✦ &fBem-vindo ao &b{grupo}&f: aqui seu progresso começa do zero"
+  itens-no-chao: "&eSeu inventário estava cheio: {quantidade} item(ns) ficaram no chão aos seus pés."
+  orfaos: "&e{quantidade} item(ns) de um mod que não existe mais ficaram guardados com segurança. Fale com a staff."
+  falhou: "&cNão deu para trocar seu progresso agora, então você voltou para onde estava. Nada foi perdido."
+  modo-seguro: "&cA troca de progresso está em manutenção: não é possível entrar neste mundo agora."
+
+comando:
+  sem-permissao: "&cVocê não tem permissão."
+  jogador-nao-encontrado: "&cJogador não encontrado: {jogador}"
+  grupo-nao-encontrado: "&cGrupo não encontrado: {grupo}"
+  recarregado: "&aConfiguração recarregada."
+  recarregar-erro: "&cA configuração tem um erro (nada mudou): {erro}"

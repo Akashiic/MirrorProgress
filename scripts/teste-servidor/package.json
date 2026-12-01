@@ -1,0 +1,8 @@
+{
+  "name": "mirrorprogress-teste-servidor",
+  "private": true,
+  "description": "Bot de teste do MirrorProgress num servidor 1.7.10 híbrido de verdade",
+  "dependencies": {
+    "minecraft-protocol": "1.68.0"
+  }
+}

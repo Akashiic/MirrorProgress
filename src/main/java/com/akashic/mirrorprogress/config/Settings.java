@@ -1,0 +1,69 @@
+package com.akashic.mirrorprogress.config;
+
+import com.akashic.mirrorprogress.group.GroupResolver;
+import com.akashic.mirrorprogress.group.WorldGroup;
+import com.akashic.mirrorprogress.profile.Part;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import org.bukkit.configuration.ConfigurationSection;
+
+/** config.yml, validated. Built in one go so a broken file never replaces a working configuration. */
+public final class Settings {
+
+    public final GroupResolver groups;
+    public final String initialGroup;
+    public final Set<Part> parts;
+    public final boolean baubles;
+    public final List<String> extendedProperties;
+    public final int backupsPerProfile;
+    public final int watchdogTicks;
+    public final boolean journal;
+    public final boolean notifyOnSwap;
+    public final boolean notifyInActionBar;
+    public final List<String> warnings = new ArrayList<>();
+
+    public Settings(ConfigurationSection config) {
+        String defaultGroup = config.getString("grupo-padrao", "padrao");
+        ConfigurationSection section = config.getConfigurationSection("grupos");
+        if (section == null || section.getKeys(false).isEmpty()) {
+            throw new IllegalArgumentException("nenhum grupo em 'grupos'");
+        }
+        List<WorldGroup> list = new ArrayList<>();
+        for (String id : section.getKeys(false)) {
+            ConfigurationSection g = section.getConfigurationSection(id);
+            if (g == null) {
+                throw new IllegalArgumentException("o grupo '" + id + "' precisa de 'nome' e 'mundos'");
+            }
+            list.add(new WorldGroup(id, g.getString("nome", id), g.getStringList("mundos")));
+        }
+        groups = new GroupResolver(list, defaultGroup);
+        warnings.addAll(groups.warnings());
+
+        initialGroup = config.getString("grupo-inicial", defaultGroup);
+        if (groups.byId(initialGroup) == null) {
+            throw new IllegalArgumentException("o grupo-inicial '" + initialGroup + "' não está em 'grupos'");
+        }
+
+        Set<Part> enabled = new LinkedHashSet<>();
+        for (Part part : Part.values()) {
+            if (config.getBoolean("separar." + part.key(), part.defaultOn())) {
+                enabled.add(part);
+            }
+        }
+        parts = Collections.unmodifiableSet(enabled);
+        if (!parts.contains(Part.INVENTORY)) {
+            warnings.add("separar.inventario está false: o inventário será o mesmo em todos os grupos");
+        }
+
+        baubles = config.getBoolean("mods.baubles", true);
+        extendedProperties = Collections.unmodifiableList(config.getStringList("mods.propriedades-estendidas"));
+        backupsPerProfile = Math.max(1, config.getInt("seguranca.backups-por-perfil", 15));
+        watchdogTicks = Math.max(1, config.getInt("seguranca.verificacao-ticks", 1));
+        journal = config.getBoolean("seguranca.registro-de-trocas", true);
+        notifyOnSwap = config.getBoolean("avisos.ao-trocar", true);
+        notifyInActionBar = !"chat".equalsIgnoreCase(config.getString("avisos.onde", "actionbar"));
+    }
+}

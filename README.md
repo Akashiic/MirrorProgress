@@ -1,0 +1,137 @@
+# MirrorProgress
+
+**Progresso separado por grupo de mundos** para o Crucible 1.7.10 (e qualquer híbrido 1.7.10: Thermos, KCauldron).
+
+O jogador tem um progresso no mundo principal e outro, totalmente separado, no SkyBlock (ou em qualquer outro modo
+de jogo). Ao passar de um grupo para o outro, o progresso de onde ele saiu é guardado e o de onde ele chegou é
+carregado. Ninguém precisa digitar nada: funciona sozinho.
+
+| O que fica separado por grupo | |
+|---|---|
+| 🎒 Inventário e armadura | com o NBT completo: itens de mods voltam idênticos |
+| 📦 Baú do fim (ender chest) | |
+| ⭐ Nível e barra de XP | |
+| ❤️ Vida, fome, saturação, fogo, ar | |
+| 🧪 Efeitos de poção | |
+| 🛏️ Cama (ponto de renascimento) | |
+| 💍 Baubles | anéis, amuletos, cintos |
+| 🧩 Dados de mods no jogador | mochila do Tinkers, Galacticraft, Aether... (você escolhe quais) |
+| 🎮 Modo de jogo e /fly | desligados por padrão (o Multiverse costuma cuidar) |
+
+## 🛡️ Por que é seguro
+
+Os plugins antigos trocavam o inventário "pelo mundo de onde o jogador veio". Isso falha num crash, quando o jogador
+entra direto em outro mundo, num portal de mod... e é aí que itens somem ou duplicam. O MirrorProgress foi feito ao
+contrário:
+
+- **O jogador carrega uma etiqueta** dizendo de qual grupo é o inventário que está com ele. Ela fica *dentro do
+  próprio arquivo do jogador* do Minecraft, gravada junto com o inventário. Depois de um crash, os dois sempre
+  concordam.
+- **Grava antes de trocar.** O progresso de onde ele saiu vai para o disco *antes* de qualquer coisa mudar no
+  jogador. Se a gravação falhar, nada é trocado e ele volta para onde estava.
+- **Gravação atômica + backups.** Um arquivo nunca fica pela metade, e as últimas 15 versões de cada perfil ficam
+  guardadas. Perfil corrompido? Usa o backup mais novo que dá para ler.
+- **Itens do cursor e da grade de craft** são guardados junto, em vez de caírem no chão do outro mundo.
+- **Itens de mods removidos** nunca são apagados: ficam guardados no perfil esperando o mod voltar.
+- **Pega até teleporte sem aviso** (portais e foguetes de mods): todo tick ele confere se alguém mudou de grupo.
+- **Na dúvida, bloqueia.** Se algo estiver errado (config quebrada, servidor diferente), ninguém passa de um grupo
+  para outro até resolver. Melhor bloquear do que perder item.
+
+Testado num servidor 1.7.10 de verdade com bots: troca de ida e volta, itens com NBT, XP, efeitos, entrar direto em
+outro grupo, morte com renascimento em outro grupo, 10 trocas seguidas e **`kill -9` no servidor logo depois de uma
+troca** — nada sumiu e nada duplicou. (O Baubles e os dados de mods ainda não foram testados com esses mods
+instalados: use o `/mp diagnostico ... testar` antes de ligar.)
+
+## 🚀 Instalação
+
+1. Coloque o `MirrorProgress-x.y.z.jar` em `plugins/`.
+2. Ligue o servidor uma vez e ajuste `plugins/MirrorProgress/config.yml` (os grupos).
+3. `/mp recarregar`.
+
+Já vem pronto para o HoshiekyBlock: o grupo `skyblock` tem o mundo `hoshieky_ilhas`. Mundo que não está em nenhum
+grupo cai no `grupo-padrao` (dimensões de mods, mundos novos...).
+
+> **Vindo do PerWorldInventory / EveryInventoryAPI?** Tire os dois (e o EverNifeCore, se nada mais usar). Na primeira
+> entrada com o MirrorProgress, o inventário de cada jogador é considerado do `grupo-inicial` (o padrão) — quem
+> estiver no SkyBlock nessa hora tem o inventário guardado no padrão e começa o SkyBlock do zero. Os inventários de
+> SkyBlock guardados pelo plugin antigo não são importados.
+
+## ⚙️ Configuração
+
+```yaml
+grupo-padrao: padrao
+grupos:
+  padrao:
+    nome: "Mundo Principal"
+    mundos: [world, DIM-1, DIM1]
+  skyblock:
+    nome: "SkyBlock"
+    mundos: [hoshieky_ilhas]
+separar:
+  inventario: true
+  experiencia: true
+  # ...
+mods:
+  baubles: true
+  propriedades-estendidas: []   # veja "Dados de mods" abaixo
+```
+
+Nomes de mundo aceitam `*` e `?` (por exemplo `"DIM*"`). Todos os textos ficam em `mensagens.yml`.
+
+### 🧩 Dados de mods
+
+Muitos mods guardam coisas no jogador (a mochila do Tinkers, as estatísticas do Galacticraft...). Para separar
+esses dados por grupo:
+
+1. Com um jogador online, `/mp diagnostico <jogador>` lista os ids que existem no seu servidor.
+2. `/mp diagnostico <jogador> testar` diz quais são **seguros** (o teste não muda nada no jogador).
+3. Coloque os seguros em `mods.propriedades-estendidas` e `/mp recarregar`.
+
+Se um mod não aceitar os dados direito na hora da troca, a troca é cancelada, o jogador volta como estava e o
+console diz qual id tirar da lista.
+
+## 💬 Comandos (staff)
+
+`/mirrorprogress` ou `/mp` — permissão `mirrorprogress.admin` (OP).
+
+| Comando | O que faz |
+|---|---|
+| `/mp status` | Grupos, mundos, quem está em cada um, o que está ligado. |
+| `/mp info <jogador>` | Em que grupo ele está e os perfis guardados. |
+| `/mp ver <jogador> <grupo> [bau]` | Abre o inventário (ou o baú do fim) guardado, só para olhar. |
+| `/mp diagnostico <jogador> [testar]` | Dados de mods no jogador e quais são seguros. |
+| `/mp backups <jogador> <grupo>` | Versões antigas do perfil. |
+| `/mp restaurar <jogador> <grupo> <n>` | Volta o perfil para o backup `n` (o atual vira backup). |
+| `/mp recarregar` | Relê `config.yml` e `mensagens.yml`. |
+
+## 📁 Arquivos
+
+| Onde | O quê |
+|---|---|
+| `perfis/<grupo>/<uuid>.yml` | O progresso guardado de cada jogador em cada grupo (dá para abrir e ler). |
+| `backups/<grupo>/<uuid>/` | As versões anteriores. |
+| `logs/trocas-AAAA-MM.log` | Uma linha por troca: quem, de onde, para onde, quantos itens. |
+
+## 🛠️ Para desenvolvedores
+
+```bash
+./gradlew build
+```
+
+Java 8 de bytecode (roda no Crucible com Java 21 e em híbridos com Java 8). O jar sai em `build/libs/`.
+`scripts/teste-servidor/` tem o bot e o roteiro do teste num servidor de verdade.
+
+```
+src/main/java/com/akashic/mirrorprogress/
+├── MirrorProgressPlugin.java   liga tudo; recarregar; modo seguro
+├── group/      grupos de mundos e quem pertence a qual (puro, testado)
+├── profile/    o perfil, o YAML dele e a gravação atômica com backups (testado)
+├── state/      jogador ↔ perfil, e a etiqueta de grupo dentro do .dat
+├── swap/       quando e como trocar; o registro de trocas
+├── mods/       Baubles e dados de mods (IExtendedEntityProperties)
+├── nms/        o pouco do servidor acessado por reflexão (itens com NBT completo)
+├── listener/   entrada, saída, mudança de mundo, renascimento
+└── command/    /mirrorprogress
+```
+
+<p align="center"><sub>Feito para a Rede Akashic ✦</sub></p>

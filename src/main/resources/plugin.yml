@@ -1,0 +1,19 @@
+name: MirrorProgress
+version: "${version}"
+main: com.akashic.mirrorprogress.MirrorProgressPlugin
+description: Progresso separado por grupo de mundos (inventário, XP, vida, dados de mods).
+author: Akashiic
+website: https://github.com/Akashiic/MirrorProgress
+# Antes do Multiverse e do HoshiekyBlock: quando eles carregarem mundos ou levarem jogadores, a troca já funciona.
+loadbefore: [Multiverse-Core, HoshiekyBlock]
+
+commands:
+  mirrorprogress:
+    description: Administração do MirrorProgress.
+    usage: "/<command> [status|info|ver|diagnostico|backups|restaurar|recarregar]"
+    aliases: [mp, mprogress]
+
+permissions:
+  mirrorprogress.admin:
+    description: Usar o /mirrorprogress.
+    default: op

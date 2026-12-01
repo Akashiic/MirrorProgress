@@ -1,0 +1,73 @@
+# ============================================================================
+#  MirrorProgress - progresso separado por grupo de mundos
+# ============================================================================
+# Cada GRUPO é um conjunto de mundos que dividem o mesmo progresso (inventário,
+# experiência, vida...). Quem passa de um grupo para outro tem o progresso do
+# grupo de onde saiu guardado, e recebe o do grupo para onde foi.
+#
+# Depois de editar: /mp recarregar
+
+# O grupo dos mundos que não aparecem em lugar nenhum abaixo.
+# Mundo novo, dimensão de mod (DIM-1, DIM7...)? Cai aqui automaticamente.
+grupo-padrao: padrao
+
+# De qual grupo é o inventário de quem entra pela primeira vez depois que o
+# MirrorProgress foi instalado. Deixe igual ao grupo-padrao: antes do plugin,
+# todo mundo jogava no "normal". Assim, quem estiver no SkyBlock na hora da
+# instalação tem o inventário guardado no padrão e começa o SkyBlock do zero.
+grupo-inicial: padrao
+
+grupos:
+  padrao:
+    nome: "Mundo Principal"
+    # Nomes de mundos; aceita * e ? (ex.: "DIM*" pega todas as dimensões de mods).
+    mundos:
+      - world
+      - DIM-1          # o Nether no Crucible/Thermos (num Spigot puro seria world_nether)
+      - DIM1           # o End no Crucible/Thermos (world_the_end)
+      - world_nether
+      - world_the_end
+  skyblock:
+    nome: "SkyBlock"
+    mundos:
+      - hoshieky_ilhas   # o mundo do HoshiekyBlock
+
+# O que cada grupo guarda separado. "false" = essa parte acompanha o jogador
+# entre os grupos (é compartilhada).
+separar:
+  inventario: true      # inventário, armadura e o que estava no cursor/grade de craft
+  bau-do-fim: true      # ender chest
+  experiencia: true     # nível e barra de XP
+  vida-e-fome: true     # vida, fome, saturação, fogo, ar
+  efeitos: true         # efeitos de poção ativos
+  cama: true            # ponto de renascimento da cama
+  modo-de-jogo: false   # survival/criativo (o Multiverse costuma cuidar disso)
+  voo: false            # /fly
+  mods: true            # os dados de mods escolhidos em "mods" abaixo
+
+mods:
+  # Os slots do Baubles (anéis, amuletos, cintos). Ignorado se o mod não existir.
+  baubles: true
+  # Dados que mods guardam no jogador (IExtendedEntityProperties do Forge):
+  # mochilas do Tinkers, estatísticas do Galacticraft, Aether, Matter Overdrive...
+  # Use /mp diagnostico <jogador> para ver os ids que existem no seu servidor e
+  # /mp diagnostico <jogador> testar para saber quais são seguros.
+  # Só os ids listados aqui são separados por grupo.
+  propriedades-estendidas: []
+  #  - TConstruct
+  #  - GCPlayerStats
+
+seguranca:
+  # Quantas versões antigas de cada perfil guardar em backups/ (o /mp restaurar usa).
+  backups-por-perfil: 15
+  # De quantos em quantos ticks conferir se alguém mudou de grupo sem nenhum
+  # evento do Bukkit (portais e foguetes de mods). 1 = todo tick (é barato).
+  verificacao-ticks: 1
+  # Registrar cada troca em logs/trocas-AAAA-MM.log.
+  registro-de-trocas: true
+
+avisos:
+  # Avisar o jogador quando o progresso dele é trocado.
+  ao-trocar: true
+  # "actionbar" (acima da hotbar, precisa do NecroTempus no Crucible) ou "chat".
+  onde: actionbar
