@@ -131,7 +131,7 @@ public final class ExtendedPropertiesProvider implements ModDataProvider {
                 : template(player.getWorld(), id).orElseThrow(() -> new VerificationException(
                     "não há como zerar '" + id + "' para um grupo novo (o mod não cria esses dados num jogador"
                         + " novo); tire-o de mods.propriedades-estendidas"));
-            load(props, id, encoded, verify);
+            load(handle, props, id, encoded, verify);
         }
     }
 
@@ -142,7 +142,8 @@ public final class ExtendedPropertiesProvider implements ModDataProvider {
      * @return empty when safe (a note about non-item fields may still be logged), otherwise why not
      */
     public Optional<String> dryRun(Player player, String id) throws Exception {
-        Object props = properties(nms.handle(player), id);
+        Object entity = nms.handle(player);
+        Object props = properties(entity, id);
         if (props == null) {
             return Optional.of("o jogador não tem esse id");
         }
@@ -154,13 +155,13 @@ public final class ExtendedPropertiesProvider implements ModDataProvider {
         String problem = null;
         String note = null;
         try {
-            load(props, id, template.get(), true);
+            load(entity, props, id, template.get(), true);
         } catch (VerificationException e) {
             problem = "não aceita os dados de um jogador novo: " + e.getMessage();
         } finally {
             note = lastNote;
             try {
-                load(props, id, original, true);
+                load(entity, props, id, original, true);
             } catch (VerificationException e) {
                 problem = "não volta ao estado original: " + e.getMessage();
             }
@@ -198,14 +199,14 @@ public final class ExtendedPropertiesProvider implements ModDataProvider {
      * item aborts the swap). Other fields a mod does not reset (Aether's bed position, Adventure Backpacks' campfire)
      * are not items and are only reported by {@link #lastNote}.
      */
-    private void load(Object props, String id, String encoded, boolean verify) throws Exception {
+    private void load(Object entity, Object props, String id, String encoded, boolean verify) throws Exception {
         clearExposedInventories(props);
         try {
             Object ignored = (Object) loadNbt.invokeExact(props, nms.fromBase64(encoded));
         } catch (Throwable t) {
             throw rethrow("loadNBTData(" + id + ")", t);
         }
-        syncToClient(props);
+        syncToClient(props, entity);
         lastNote = null;
         if (verify) {
             Object expected = nms.fromBase64(encoded);
@@ -228,32 +229,56 @@ public final class ExtendedPropertiesProvider implements ModDataProvider {
     }
 
     /**
-     * Tells the client about the new data, the way the mod itself does: a public {@code sync()} (Witchery) or
-     * {@code sync(EnumSet)} with every value of the enum (Matter Overdrive). Without it the player would keep seeing
-     * the old state (still a vampire, still an android) until they log in again. Mods without such a method sync on
-     * their own or on the next login.
+     * Tells the client about the new data, the way the mod itself does, so the player does not keep seeing the old
+     * state (still a vampire, still an android, old spells) until they log in again. Tried in order, first match
+     * wins: {@code sync()} (Witchery), {@code sync(EnumSet)} with every value of the enum (Matter Overdrive),
+     * {@code setFullSync()} / {@code forceSync()} (Ars Magica: the next tick sends everything) and
+     * {@code syncToClient(EntityPlayerMP)} (Ars Magica's voice vault). Mods without any of them sync on their own or
+     * on the next login.
      */
-    private void syncToClient(Object props) {
-        for (var method : props.getClass().getMethods()) {
-            try {
-                if (!method.getName().equals("sync") || java.lang.reflect.Modifier.isStatic(method.getModifiers())) {
-                    continue;
+    private void syncToClient(Object props, Object entity) {
+        Class<?> c = props.getClass();
+        try {
+            for (var method : c.getMethods()) {
+                if (method.getName().equals("sync") && !java.lang.reflect.Modifier.isStatic(method.getModifiers())) {
+                    Class<?>[] params = method.getParameterTypes();
+                    if (params.length == 0) {
+                        method.invoke(props);
+                        return;
+                    }
+                    if (params.length == 1 && params[0] == java.util.EnumSet.class
+                        && method.getGenericParameterTypes()[0] instanceof java.lang.reflect.ParameterizedType type
+                        && type.getActualTypeArguments()[0] instanceof Class<?> element && element.isEnum()) {
+                        method.invoke(props, enumSetOfAll(element));
+                        return;
+                    }
                 }
-                Class<?>[] params = method.getParameterTypes();
-                if (params.length == 0) {
+            }
+            for (String name : new String[]{"setFullSync", "forceSync"}) {
+                var method = noArg(c, name);
+                if (method != null) {
                     method.invoke(props);
                     return;
                 }
-                if (params.length == 1 && params[0] == java.util.EnumSet.class
-                    && method.getGenericParameterTypes()[0] instanceof java.lang.reflect.ParameterizedType type
-                    && type.getActualTypeArguments()[0] instanceof Class<?> element && element.isEnum()) {
-                    method.invoke(props, enumSetOfAll(element));
+            }
+            for (var method : c.getMethods()) {
+                if (method.getName().equals("syncToClient") && method.getParameterCount() == 1
+                    && method.getParameterTypes()[0].isInstance(entity)) {
+                    method.invoke(props, entity);
                     return;
                 }
-            } catch (ReflectiveOperationException | RuntimeException e) {
-                // a failed visual sync never fails the swap: the data itself is already in place
-                return;
             }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            // a failed visual sync never fails the swap: the data itself is already in place
+        }
+    }
+
+    private static java.lang.reflect.Method noArg(Class<?> c, String name) {
+        try {
+            var method = c.getMethod(name);
+            return java.lang.reflect.Modifier.isStatic(method.getModifiers()) ? null : method;
+        } catch (NoSuchMethodException e) {
+            return null;
         }
     }
 
@@ -270,6 +295,9 @@ public final class ExtendedPropertiesProvider implements ModDataProvider {
         Class<?> iinventory = Class.forName("net.minecraft.inventory.IInventory", false, nms.serverLoader());
         var wrap = Class.forName(nms.craftPackage() + ".inventory.CraftInventory").getConstructor(iinventory);
         var seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Object, Boolean>());
+        if (iinventory.isInstance(props)) {
+            seen.add(props); // the data itself is an inventory (Ars Magica's rift and voice vault)
+        }
         for (var method : props.getClass().getMethods()) {
             if (method.getParameterCount() == 0 && iinventory.isAssignableFrom(method.getReturnType())
                 && !java.lang.reflect.Modifier.isStatic(method.getModifiers())) {

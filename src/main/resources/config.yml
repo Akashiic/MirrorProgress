@@ -66,6 +66,13 @@ mods:
     - "TConstruct"                    # Tinkers: a mochila (knapsack) e os acessórios
     - "AndroidPlayer"                 # Matter Overdrive: ser android, energia, habilidades e peças
     - "WitcheryExtendedPlayer"        # Witchery: vampiro, lobisomem e seus níveis
+    - "ArsMagicaExProps"              # Ars Magica: mana, nível mágico, XP, burnout e atributos
+    - "SpellKnowledgeData"            # Ars Magica: magias conhecidas, talentos, pontos e árvore
+    - "AffinityData"                  # Ars Magica: afinidades
+    - "ArsMagicaVoidStorage"          # Ars Magica: o inventário do Rift
+    - "ArsMagicaVoiceVault"           # Ars Magica: o Voice Vault
+    - "AM2PG.PlayerData"              # AM2 Playground (addon do Ars Magica)
+    - "AM2PG.WitcherySpellData"       # AM2 Playground: magias ligadas ao Witchery
 
 # Blocos e itens que guardam coisas NO MUNDO, compartilhadas entre todos os mundos por
 # uma "frequência" (não ficam no jogador, então trocar o inventário não os separa):

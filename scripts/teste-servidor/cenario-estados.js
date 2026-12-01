@@ -15,7 +15,8 @@ const check = (cond, what) => { console.log(cond ? 'OK    ' : 'FALHOU', what); i
 const states = () => {
   const line = rcon(`mptest estados ${NAME}`).split('\n').find(l => l.includes('android=')) || '';
   const get = k => (line.match(new RegExp(k + '=(\\S+)')) || [])[1];
-  return { android: get('android'), vampiro: get('vampiro'), lobisomem: get('lobisomem'), pesquisa: get('pesquisa'), line: line.trim() };
+  return { android: get('android'), vampiro: get('vampiro'), lobisomem: get('lobisomem'), pesquisa: get('pesquisa'),
+    nivel: get('nivelmagico'), pontos: get('pontos'), afinidade: get('afinidade'), rift: get('rift'), line: line.trim() };
 };
 
 (async () => {
@@ -31,27 +32,35 @@ const states = () => {
   await wait(6000);
 
   rcon(`mv tp ${NAME} world`); await wait(2000);
-  rcon(`mptest estado ${NAME} android`, `mptest estado ${NAME} vampiro`, `mptest estado ${NAME} pesquisa`); await wait(1000);
+  rcon(`mptest estado ${NAME} android`, `mptest estado ${NAME} vampiro`, `mptest estado ${NAME} pesquisa`,
+    `mptest estado ${NAME} arsmagica padrao`); await wait(1000);
   let s = states(); console.log('   padrão:', s.line);
   check(s.android === 'true' && s.vampiro === '3' && s.pesquisa === 'true', 'no padrão virou android, vampiro e aprendeu uma pesquisa');
+  const AM_PADRAO = st => st.nivel === '10' && st.pontos === '7' && st.afinidade === '0.5' && st.rift === 'rift-padrao';
+  const AM_NOVO = st => st.nivel !== '10' && st.pontos !== '7' && st.afinidade !== '0.5' && !String(st.rift).startsWith('rift-padrao');
+  check(AM_PADRAO(s), 'Ars Magica no padrão: nível mágico 10, 7 pontos, afinidade de fogo 50 (o mod guarda 0.5), item no Rift');
 
   const diag = rcon(`mp diagnostico ${NAME} testar`);
-  const IDS = ['AndroidPlayer', 'WitcheryExtendedPlayer'];
+  const IDS = ['AndroidPlayer', 'WitcheryExtendedPlayer', 'ArsMagicaExProps', 'SpellKnowledgeData', 'AffinityData',
+    'ArsMagicaVoidStorage', 'ArsMagicaVoiceVault'];
   console.log(diag.split('\n').filter(l => IDS.some(id => l.includes(id))).map(l => '   ' + l.trim().slice(0, 170)).join('\n'));
-  check(IDS.every(id => new RegExp(id + '.*seguro').test(diag)), 'diagnóstico: Matter Overdrive e Witchery seguros');
+  check(IDS.every(id => new RegExp(id + '.*seguro').test(diag)), 'diagnóstico: Matter Overdrive, Witchery e Ars Magica seguros');
 
   rcon(`mv tp ${NAME} hoshieky_ilhas`); await wait(3000);
   s = states(); console.log('   skyblock:', s.line);
   check(s.android === 'false' && s.vampiro === '0' && s.lobisomem === '0' && s.pesquisa === 'false', 'no skyblock é humano normal e sem a pesquisa do padrão');
+  check(AM_NOVO(s), 'Ars Magica no skyblock: começa do zero (nível, pontos, afinidade e Rift do padrão não vieram)');
 
   rcon(`mptest estado ${NAME} lobisomem`); await wait(1000);
   rcon(`mv tp ${NAME} world`); await wait(3000);
   s = states(); console.log('   padrão:', s.line);
   check(s.android === 'true' && s.vampiro === '3' && s.lobisomem === '0' && s.pesquisa === 'true', 'de volta ao padrão: android, vampiro e a pesquisa; o lobisomem do skyblock não veio');
+  check(AM_PADRAO(s), 'Ars Magica de volta ao padrão: tudo como era');
 
   rcon(`mv tp ${NAME} hoshieky_ilhas`); await wait(3000);
   s = states(); console.log('   skyblock:', s.line);
   check(s.android === 'false' && s.vampiro === '0' && s.lobisomem === '2' && s.pesquisa === 'false', 'de volta ao skyblock: lobisomem (virou lá), não é android nem vampiro');
+  check(AM_NOVO(s), 'Ars Magica de volta ao skyblock: nada do padrão');
 
   rcon(`mv tp ${NAME} world`); await wait(2000);
   c.end(); await wait(1000);

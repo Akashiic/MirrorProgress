@@ -24,6 +24,7 @@ carregado. Ninguém precisa digitar nada: funciona sozinho.
 | 🤖 Matter Overdrive | ser android (energia, habilidades, peças): android num grupo, humano no outro |
 | 🧛 Witchery | vampiro e lobisomem e seus níveis, por grupo |
 | 📖 Thaumcraft | pesquisas, aspectos e seus pontos, itens escaneados e warp |
+| 🔮 Ars Magica 2 (+ AM2 Playground) | mana, nível mágico, XP, atributos, magias conhecidas, talentos, pontos, afinidades, o Rift e o Voice Vault |
 | 🧩 Outros dados de mods no jogador | você escolhe quais (veja abaixo) |
 | 🎮 Modo de jogo e /fly | desligados por padrão (o Multiverse costuma cuidar) |
 

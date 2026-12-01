@@ -8,7 +8,7 @@ roteiro confere pelo que o servidor manda ao cliente que cada grupo tem o seu pr
 | `cenario.js` | Ida e volta padrão ↔ skyblock (inventário, espada com nome/encantamento, XP, efeitos); entrar direto em outro grupo (o mundo do skyblock descarregado); morrer no skyblock e renascer no padrão; 10 trocas seguidas; `/ilha criar` e `/ilha casa` (se o HoshiekyBlock estiver no servidor). |
 | `cenario-crash.js` | `antes`: prepara, desliga o salvamento e troca de grupo. Mate o servidor com `kill -9`, ligue de novo, e `depois` confere que nada sumiu nem duplicou. |
 | `cenario-mods.js` | Os inventários de mods do modpack TEOF 6.7 (Baubles Expanded, Cosmetic Armor Reworked, Aether, Backhand, Adventure Backpacks, Galacticraft, Tinkers), e o bloqueio do baú do EnderStorage no skyblock (na própria ilha) com ele funcionando no padrão: coloca um item marcado em cada slot de mod em cada grupo e confere que cada grupo fica com os seus. Precisa do `plugin-teste/` e dos mods no servidor. |
-| `cenario-estados.js` | Android (Matter Overdrive), vampiro e lobisomem (Witchery) e uma pesquisa do Thaumcraft por grupo: vira android/vampiro e aprende no padrão, é humano e sem a pesquisa no skyblock, vira lobisomem lá, e cada grupo mantém o seu. Usa um jogador novo a cada rodada. |
+| `cenario-estados.js` | Android (Matter Overdrive), vampiro e lobisomem (Witchery), uma pesquisa do Thaumcraft e o Ars Magica (nível mágico, pontos, afinidade, item no Rift) por grupo: vira android/vampiro e aprende no padrão, é humano e sem a pesquisa no skyblock, vira lobisomem lá, e cada grupo mantém o seu. Usa um jogador novo a cada rodada. |
 | `plugin-teste/` | Plugin só de teste (nunca vai para produção): `/mptest put|show` coloca e lê itens nos slots de cada mod pela API do próprio mod. `./build.sh` gera o jar. |
 | `mods-exigidos.js` | Descobre os mods que o servidor exige do cliente (lendo a recusa do FML), para os bots entrarem num servidor com mods. |
 | `rcon.py` | Cliente RCON sem dependências (os roteiros mandam comandos ao servidor por ele). |
@@ -21,8 +21,9 @@ roteiro confere pelo que o servidor manda ao cliente que cada grupo tem o seu pr
 3. Em `plugins/`: `Multiverse-Core` 2.5, `HoshiekyBlock` e `MirrorProgress` (e `MirrorProgressTeste` para o
    `cenario-mods.js`). Para os mods: do modpack, `aether`, `adventurebackpack`, `cosmeticarmorreworked`, `backhand`,
    `BaublesExpanded`, `CodeChickenCore`, `gtnhlib`, `Galacticraft` (+ `NotEnoughItems`), `TConstruct` (+ `Mantle`),
-   `EnderStorage`, `ThermalExpansion` (+ `ThermalFoundation`, `CoFHCore`, `CoFHLib`), `MatterOverdrive`, `witchery`
-   e `Thaumcraft` em `mods/` (com `-Xmx5G`). Nesse servidor de teste o Witchery derruba a conexão em qualquer morte
+   `EnderStorage`, `ThermalExpansion` (+ `ThermalFoundation`, `CoFHCore`, `CoFHLib`), `MatterOverdrive`, `witchery`,
+   `Thaumcraft` e `AM2.5` (+ `AnimationAPI`) em `mods/` (com `-Xmx6G`). O addon `AM2PlayGround` não carrega neste servidor
+   de teste (o transformador dele quebra o Ars Magica aqui): teste sem ele. Nesse servidor de teste o Witchery derruba a conexão em qualquer morte
    (as poções dele não ficam registradas sem a configuração do modpack): rode o `cenario.js` sem ele.
 4. `eula=true`, e no `server.properties`: `online-mode=false`, `server-port=25599`, `allow-flight=true` (o bot não
    simula física e cai no void), `enable-rcon=true`, `rcon.port=25598`, `rcon.password=teste123`.

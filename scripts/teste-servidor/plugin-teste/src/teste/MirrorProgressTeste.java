@@ -70,6 +70,15 @@ public final class MirrorProgressTeste extends JavaPlugin {
                     case "lobisomem" -> witchery(h).getClass().getMethod("setWerewolfLevel", int.class).invoke(witchery(h), 2);
                     case "pesquisa" -> cls("thaumcraft.common.lib.research.ResearchManager")
                         .getMethod("completeResearchUnsaved", String.class, String.class).invoke(null, p.getName(), research());
+                    case "arsmagica" -> {
+                        Object ex = props(h, "ArsMagicaExProps");
+                        ex.getClass().getMethod("setMagicLevelWithMana", int.class).invoke(ex, 10);
+                        Object skills = props(h, "SpellKnowledgeData");
+                        skills.getClass().getMethod("setSpellPoints", int.class, int.class, int.class).invoke(skills, 7, 7, 7);
+                        Object aff = props(h, "AffinityData");
+                        aff.getClass().getMethod("setAffinityAndDepth", affinityClass(), float.class).invoke(aff, fire(), 50f);
+                        inv(props(h, "ArsMagicaVoidStorage")).setItem(0, named(Material.EMERALD, "rift-" + (args.length > 3 ? args[3] : "x")));
+                    }
                     default -> throw new IllegalArgumentException(args[2]);
                 }
                 sender.sendMessage("estado " + args[2]);
@@ -81,7 +90,18 @@ public final class MirrorProgressTeste extends JavaPlugin {
                 int werewolf = (Integer) witchery(h).getClass().getMethod("getWerewolfLevel").invoke(witchery(h));
                 boolean research = (Boolean) cls("thaumcraft.common.lib.research.ResearchManager")
                     .getMethod("isResearchComplete", String.class, String.class).invoke(null, p.getName(), research());
-                sender.sendMessage("android=" + android + " vampiro=" + vampire + " lobisomem=" + werewolf + " pesquisa=" + research);
+                String am = "";
+                if (props(h, "ArsMagicaExProps") != null) {
+                    Object ex = props(h, "ArsMagicaExProps");
+                    Object skills = props(h, "SpellKnowledgeData");
+                    Object aff = props(h, "AffinityData");
+                    Object blue = cls("am2.api.spell.enums.SkillPointTypes").getField("BLUE").get(null);
+                    am = " nivelmagico=" + ex.getClass().getMethod("getMagicLevel").invoke(ex)
+                        + " pontos=" + skills.getClass().getMethod("getSpellPoints", blue.getClass()).invoke(skills, blue)
+                        + " afinidade=" + aff.getClass().getMethod("getAffinityDepth", affinityClass()).invoke(aff, fire())
+                        + " rift=" + name(inv(props(h, "ArsMagicaVoidStorage")).getItem(0)).replace(' ', '_');
+                }
+                sender.sendMessage("android=" + android + " vampiro=" + vampire + " lobisomem=" + werewolf + " pesquisa=" + research + am);
                 return true;
             }
             if (args[0].equals("put")) {
@@ -127,6 +147,18 @@ public final class MirrorProgressTeste extends JavaPlugin {
         } catch (ClassNotFoundException e) {
             return Class.forName(name, true, Thread.currentThread().getContextClassLoader());
         }
+    }
+
+    private Object props(Object h, String id) throws Exception {
+        return h.getClass().getMethod("getExtendedProperties", String.class).invoke(h, id);
+    }
+
+    private Class<?> affinityClass() throws Exception {
+        return cls("am2.api.spell.enums.Affinity");
+    }
+
+    private Object fire() throws Exception {
+        return affinityClass().getField("FIRE").get(null);
     }
 
     private Object androidProps(Object h) throws Exception {
