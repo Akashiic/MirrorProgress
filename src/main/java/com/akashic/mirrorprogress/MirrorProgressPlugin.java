@@ -5,6 +5,7 @@ import com.akashic.mirrorprogress.command.ReadOnlyView;
 import com.akashic.mirrorprogress.config.Messages;
 import com.akashic.mirrorprogress.config.Settings;
 import com.akashic.mirrorprogress.group.WorldGroup;
+import com.akashic.mirrorprogress.guard.ModWhitelistGuard;
 import com.akashic.mirrorprogress.listener.PlayerListener;
 import com.akashic.mirrorprogress.mods.ModDataProvider;
 import com.akashic.mirrorprogress.mods.ModRegistry;
@@ -43,6 +44,7 @@ public final class MirrorProgressPlugin extends JavaPlugin {
     private final ModRegistry mods = new ModRegistry();
     private final com.akashic.mirrorprogress.guard.SharedStorageGuard guard =
         new com.akashic.mirrorprogress.guard.SharedStorageGuard(this);
+    private final ModWhitelistGuard modWhitelist = new ModWhitelistGuard(this);
     private BukkitTask watchdog;
 
     @Override
@@ -77,6 +79,8 @@ public final class MirrorProgressPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new ReadOnlyView.Guard(), this);
         getServer().getPluginManager().registerEvents(guard, this);
         rebuildGuard();
+        modWhitelist.start();
+        getServer().getPluginManager().registerEvents(modWhitelist, this);
         PluginCommand command = getCommand("mirrorprogress");
         if (command != null) {
             AdminCommand admin = new AdminCommand(this);
@@ -112,6 +116,7 @@ public final class MirrorProgressPlugin extends JavaPlugin {
         Settings fresh;
         try {
             fresh = new Settings(getConfig());
+            modWhitelist.reload();
         } catch (RuntimeException e) {
             return e.getMessage();
         }
@@ -170,6 +175,10 @@ public final class MirrorProgressPlugin extends JavaPlugin {
 
     public com.akashic.mirrorprogress.guard.SharedStorageGuard guard() {
         return guard;
+    }
+
+    public ModWhitelistGuard modWhitelist() {
+        return modWhitelist;
     }
 
     private void startWatchdog() {

@@ -116,6 +116,34 @@ esses dados por grupo:
 Se um mod não aceitar os dados direito na hora da troca, a troca é cancelada, o jogador volta como estava e o
 console diz qual id tirar da lista.
 
+### ✦ Mods permitidos por mundo
+
+Edite `plugins/MirrorProgress/mods-por-mundo.yml` e execute `/mp recarregar`. Use o nome do mundo no
+Bukkit/Multiverse e o modid que aparece antes de `:` no identificador do Forge. Maiúsculas e minúsculas
+são equivalentes. Cada mundo tem sua própria lista, mesmo entre mundos com progresso compartilhado.
+
+```yaml
+mundos:
+  plotworld: []         # Só Minecraft
+  decoracao: [chisel]   # Minecraft + Chisel
+```
+
+`minecraft` é incluído automaticamente. Mundos fora da lista seguem as regras habituais do servidor.
+`/mp status` mostra as listas ativas. O console avisa sobre modids sem blocos ou itens registrados.
+Um erro ao recarregar mantém as listas anteriores. Se o arquivo estiver inválido ao ligar o servidor,
+a whitelist fica inativa até a correção. Se o arquivo estiver válido e a leitura do registro Forge falhar
+na inicialização, as ações que exigem identificar itens e blocos ficam bloqueadas nos mundos listados.
+
+A whitelist verifica uso e colocação, quebra de blocos, ataques diretos, consumo, coleta do chão,
+receitas da bancada e a ejeção por dispensadores quando o Crucible publica o evento correspondente.
+Os itens que o jogador já possui continuam no inventário. Para manutenção, a permissão
+`mirrorprogress.mods.ignorar` libera as ações da whitelist para quem a receber. Os bloqueios de
+armazenamento compartilhado em `config.yml` continuam a valer.
+
+Máquinas já instaladas continuam processando seus próprios ticks. Efeitos passivos de equipamentos, geração
+de mundo, comandos, editores e mods que alteram o mundo diretamente ou usam pacotes próprios podem agir fora
+dos eventos do Bukkit. Esses casos precisam de regras do próprio mod ou do servidor.
+
 ## 💬 Comandos (staff)
 
 `/mirrorprogress` ou `/mp` — permissão `mirrorprogress.admin` (OP).
@@ -128,12 +156,13 @@ console diz qual id tirar da lista.
 | `/mp diagnostico <jogador> [testar]` | Dados de mods no jogador e quais são seguros. |
 | `/mp backups <jogador> <grupo>` | Versões antigas do perfil. |
 | `/mp restaurar <jogador> <grupo> <n>` | Volta o perfil para o backup `n` (o atual vira backup). |
-| `/mp recarregar` | Relê `config.yml` e `mensagens.yml`. |
+| `/mp recarregar` | Relê `config.yml`, `mensagens.yml` e `mods-por-mundo.yml`. |
 
 ## 📁 Arquivos
 
 | Onde | O quê |
 |---|---|
+| `mods-por-mundo.yml` | Whitelist de modids por mundo. |
 | `perfis/<grupo>/<uuid>.yml` | O progresso guardado de cada jogador em cada grupo (dá para abrir e ler). |
 | `backups/<grupo>/<uuid>/` | As versões anteriores (as terminadas em `-atual` são do progresso que estava em uso). |
 | `logs/trocas-AAAA-MM.log` | Uma linha por troca: quem, de onde, para onde, quantos itens. |

@@ -20,3 +20,6 @@ permissions:
   mirrorprogress.bloqueios.ignorar:
     description: Usar os blocos e itens de "bloqueios" mesmo nos grupos onde são bloqueados.
     default: false
+  mirrorprogress.mods.ignorar:
+    description: Ignorar a whitelist de mods por mundo.
+    default: false
