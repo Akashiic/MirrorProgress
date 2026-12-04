@@ -3,6 +3,7 @@ package com.akashic.mirrorprogress.config;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Set;
@@ -108,10 +109,39 @@ class ModWhitelistTest {
         }
     }
 
+    @Test
+    void duplicateYamlKeysCannotSilentlyReplaceACoveredWorld() throws Exception {
+        for (String duplicate : List.of("""
+            grupos:
+              plots: {mundos: [world]}
+              'plots': {mundos: [livre]}
+            """, "grupos: {}\ngrupos: {}", "grupos: {01: {mundos: [world]}, '1': {mundos: [livre]}}", """
+            grupos:
+              plots:
+                mundos: [world]
+                mods-permitidos: []
+                mods-permitidos: [chisel]
+            """)) {
+            var error = assertThrows(InvalidConfigurationException.class, () -> yaml(duplicate));
+            assertTrue(error.getMessage().contains("chave duplicada"));
+        }
+    }
+
+    @Test
+    void nullKeysAndRecursiveAliasesAreInvalidConfiguration() {
+        assertThrows(InvalidConfigurationException.class, () -> yaml("grupos: {null: {mundos: [world]}}"));
+        assertThrows(InvalidConfigurationException.class, () -> yaml("grupos: &self {plots: *self}"));
+    }
+
+    @Test
+    void emergencyPolicyAppliesVanillaOnlyToEveryWorld() {
+        ModWhitelist fallback = ModWhitelist.emergencyVanillaOnly();
+        for (String world : List.of("world", "akashic/plots_3", "DIM-1")) {
+            assertEquals(Set.of("minecraft"), fallback.allowedByGroup().get(fallback.groups().groupOf(world).id()));
+        }
+    }
+
     private static YamlConfiguration yaml(String source) throws InvalidConfigurationException {
-        var yaml = new YamlConfiguration();
-        yaml.options().pathSeparator('\0');
-        yaml.loadFromString(source);
-        return yaml;
+        return ModWhitelist.readYaml(source);
     }
 }

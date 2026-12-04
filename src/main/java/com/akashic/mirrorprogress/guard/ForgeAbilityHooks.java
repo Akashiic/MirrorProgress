@@ -17,6 +17,7 @@ import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.bukkit.Bukkit;
+import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 
@@ -42,6 +43,8 @@ final class ForgeAbilityHooks {
     private final List<Runnable> removers = new ArrayList<>();
     private final Set<Channel> observedChannels = Collections.newSetFromMap(new IdentityHashMap<>());
     private boolean reportedFailure;
+    private int channelCount = -1;
+    private int ticksSinceScan;
 
     ForgeAbilityHooks(ModWhitelistGuard guard, Logger logger) throws ReflectiveOperationException {
         this.guard = guard;
@@ -92,7 +95,14 @@ final class ForgeAbilityHooks {
             return;
         }
         try {
-            for (Object name : (Iterable<?>) channelNames.invoke(networkRegistry, serverSide)) {
+            var names = (Set<?>) channelNames.invoke(networkRegistry, serverSide);
+            // Check new registrations on the next tick. A periodic full scan also catches channel replacements.
+            if (names.size() == channelCount && ++ticksSinceScan < 20) {
+                return;
+            }
+            channelCount = names.size();
+            ticksSinceScan = 0;
+            for (Object name : names) {
                 if (name instanceof String channel && !systemChannel(channel)) {
                     try {
                         watchChannel(channel);
@@ -138,9 +148,9 @@ final class ForgeAbilityHooks {
         return owners.loaded();
     }
 
-    boolean denyEntity(Player player, Entity target) {
+    boolean denyEntity(Player player, World world, Entity target) {
         try {
-            return guard.denyAbility(player, owners.entity(target));
+            return guard.denyAbility(player, world, owners.entity(target));
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             reportFailure(e);
             return false;

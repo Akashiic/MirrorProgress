@@ -41,6 +41,8 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.inventory.CraftItemEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerBucketEvent;
 import org.bukkit.event.player.PlayerBucketFillEvent;
@@ -92,6 +94,7 @@ public final class ModWhitelistGuard implements Listener {
     private ForgeAbilityHooks abilities;
     private BukkitTask channelWatch;
     private String startupError;
+    private boolean noticeFailureLogged;
 
     public ModWhitelistGuard(MirrorProgressPlugin plugin) {
         this.plugin = plugin;
@@ -102,14 +105,15 @@ public final class ModWhitelistGuard implements Listener {
             abilities = new ForgeAbilityHooks(this, plugin.getLogger());
             abilities.installEvents();
             // Mods can register channels after Bukkit enables the plugin.
-            channelWatch = plugin.getServer().getScheduler().runTaskTimer(plugin, abilities::refreshChannels, 1L, 20L);
+            channelWatch = plugin.getServer().getScheduler().runTaskTimer(plugin, abilities::refreshChannels, 1L, 1L);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             plugin.getLogger().log(Level.WARNING, "Os ganchos Forge de habilidades estão indisponíveis.", e);
         }
         try {
             load(true);
         } catch (IllegalArgumentException e) {
-            startupError = e.getMessage();
+            startupError = e.getMessage() + ". " + (policy == null
+                ? restoreOnStartup() : "Proteção mantida nos mundos configurados");
             plugin.getLogger().severe(startupError + ". Corrija e use /mp recarregar.");
         }
     }
@@ -135,26 +139,31 @@ public final class ModWhitelistGuard implements Listener {
     private void load(boolean starting) {
         var file = plugin.getDataFolder().toPath().resolve(ModWhitelist.FILE_NAME);
         ModWhitelist config;
+        YamlConfiguration yaml;
         try {
-            config = loadConfiguration(file, starting);
+            yaml = loadConfiguration(file, starting);
+            config = ModWhitelist.read(yaml);
         } catch (IOException | InvalidConfigurationException | IllegalArgumentException e) {
             throw new IllegalArgumentException(ModWhitelist.FILE_NAME + ": " + e.getMessage(), e);
         }
 
-        if (config.allowedByGroup().isEmpty()) {
-            policy = null;
-        } else {
-            RegistryIds.Namespaces registry;
-            try {
-                registry = RegistryIds.namespaces();
-            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-                if (starting) {
-                    installPolicy(config, RegistryIds.Namespaces.EMPTY);
-                }
-                throw new IllegalArgumentException(ModWhitelist.FILE_NAME
-                    + ": não foi possível ler o registro Forge (" + e + ")", e);
+        RegistryIds.Namespaces registry;
+        try {
+            registry = config.allowedByGroup().isEmpty() ? RegistryIds.Namespaces.EMPTY : RegistryIds.namespaces();
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            if (starting) {
+                installPolicy(config, RegistryIds.Namespaces.EMPTY);
             }
-            installPolicy(config, registry);
+            throw new IllegalArgumentException(ModWhitelist.FILE_NAME
+                + ": não foi possível ler o registro Forge (" + e + ")", e);
+        }
+        try {
+            AtomicFiles.write(lastGoodFile(), yaml.saveToString().getBytes(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            throw new IllegalArgumentException("Não foi possível salvar a última whitelist válida: " + e.getMessage(), e);
+        }
+        installPolicy(config, registry);
+        if (policy != null) {
             Set<String> unknown = new LinkedHashSet<>();
             config.allowedByGroup().values().forEach(unknown::addAll);
             unknown.removeAll(registry.registered());
@@ -172,32 +181,61 @@ public final class ModWhitelistGuard implements Listener {
         startupError = null;
     }
 
-    private ModWhitelist loadConfiguration(Path file, boolean starting) throws IOException, InvalidConfigurationException {
+    private YamlConfiguration loadConfiguration(Path file, boolean starting) throws IOException, InvalidConfigurationException {
         if (starting && Files.notExists(file)) {
+            if (!Files.notExists(lastGoodFile())) {
+                throw new IOException("arquivo ausente");
+            }
             Path legacy = file.resolveSibling(ModWhitelist.LEGACY_FILE_NAME);
             if (!Files.notExists(legacy)) {
                 YamlConfiguration migrated = ModWhitelist.migrateLegacy(readYaml(legacy));
-                ModWhitelist config = ModWhitelist.read(migrated);
+                ModWhitelist.read(migrated);
                 AtomicFiles.write(file, migrated.saveToString().getBytes(StandardCharsets.UTF_8));
                 plugin.getLogger().info("Whitelist migrada de " + ModWhitelist.LEGACY_FILE_NAME + " para "
                     + ModWhitelist.FILE_NAME + ".");
-                return config;
+                return migrated;
             }
             plugin.saveResource(ModWhitelist.FILE_NAME, false);
         }
-        return ModWhitelist.read(readYaml(file));
+        return readYaml(file);
     }
 
     private static YamlConfiguration readYaml(Path file) throws IOException, InvalidConfigurationException {
-        var yaml = new YamlConfiguration();
-        yaml.options().pathSeparator('\0'); // Dots in names are literal, including in keys in the old format.
-        try (var reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-            yaml.load(reader);
+        return ModWhitelist.readYaml(Files.readString(file, StandardCharsets.UTF_8));
+    }
+
+    private Path lastGoodFile() {
+        return plugin.getDataFolder().toPath().resolve(ModWhitelist.LAST_GOOD_FILE_NAME);
+    }
+
+    private String restoreOnStartup() {
+        ModWhitelist previous = null;
+        Path backup = lastGoodFile();
+        if (!Files.notExists(backup)) {
+            try {
+                previous = ModWhitelist.read(readYaml(backup));
+            } catch (IOException | InvalidConfigurationException | IllegalArgumentException e) {
+                plugin.getLogger().warning("A cópia da última whitelist válida está ilegível: " + e.getMessage());
+            }
         }
-        return yaml;
+        ModWhitelist effective = previous == null ? ModWhitelist.emergencyVanillaOnly() : previous;
+        RegistryIds.Namespaces registry = RegistryIds.Namespaces.EMPTY;
+        if (!effective.allowedByGroup().isEmpty()) {
+            try {
+                registry = RegistryIds.namespaces();
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+                plugin.getLogger().log(Level.WARNING, "Registro Forge indisponível durante a recuperação da whitelist.", e);
+            }
+        }
+        installPolicy(effective, registry);
+        return previous == null ? "Contingência vanilla ativa em todos os mundos" : "Última whitelist válida restaurada";
     }
 
     private void installPolicy(ModWhitelist config, RegistryIds.Namespaces registry) {
+        if (config.allowedByGroup().isEmpty()) {
+            policy = null;
+            return;
+        }
         Map<String, Rule> result = new LinkedHashMap<>();
         config.allowedByGroup().forEach((group, allowed) -> result.put(group, new Rule(allowed, registry)));
         policy = new Policy(config.groups(), Collections.unmodifiableMap(result));
@@ -241,10 +279,14 @@ public final class ModWhitelistGuard implements Listener {
     }
 
     boolean denyAbility(Player player, Collection<String> owners) {
+        return denyAbility(player, player.getWorld(), owners);
+    }
+
+    boolean denyAbility(Player player, World world, Collection<String> owners) {
         if (owners.isEmpty()) {
             return false;
         }
-        Rule rule = rule(player);
+        Rule rule = rule(player, world);
         if (rule == null) {
             return false;
         }
@@ -280,7 +322,14 @@ public final class ModWhitelistGuard implements Listener {
         }
         lastNotice.put(id, now);
         boolean actionBar = plugin.settings() != null && plugin.settings().notifyInActionBar;
-        plugin.messages().notify(player, actionBar, key, "mod", mod);
+        try {
+            plugin.messages().notify(player, actionBar, key, "mod", mod);
+        } catch (RuntimeException | LinkageError e) {
+            if (!noticeFailureLogged) {
+                noticeFailureLogged = true;
+                plugin.getLogger().log(Level.WARNING, "Falha ao avisar o jogador sobre um bloqueio da whitelist.", e);
+            }
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -342,35 +391,45 @@ public final class ModWhitelistGuard implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onInteractEntity(PlayerInteractEntityEvent event) {
         Player player = event.getPlayer();
-        checkEntityAction(player, event.getRightClicked(), player.getItemInHand(), event);
+        Entity target = event.getRightClicked();
+        World world = target.getWorld();
+        Rule rule = rule(player, world);
+        if (rule != null) {
+            denyEntityAction(player, world, event, target, rule.item(player.getItemInHand()));
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onMelee(EntityDamageByEntityEvent event) {
+        Entity target = event.getEntity();
+        World world = target.getWorld();
         if (event.getDamager() instanceof Player player) {
-            checkEntityAction(player, event.getEntity(), player.getItemInHand(), event);
+            Rule rule = rule(player, world);
+            if (rule != null) {
+                denyEntityAction(player, world, event, target, rule.item(player.getItemInHand()));
+            }
         } else if (event.getDamager() instanceof Projectile projectile && projectile.getShooter() instanceof Player player) {
-            checkEntityAction(player, projectile, null, event);
+            if (rule(player, world) != null && abilities != null
+                && (abilities.denyEntity(player, world, projectile) || abilities.denyEntity(player, world, target))) {
+                event.setCancelled(true);
+            }
         }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onProjectile(ProjectileLaunchEvent event) {
         Projectile projectile = event.getEntity();
-        if (projectile.getShooter() instanceof Player player) {
-            checkEntityAction(player, projectile, null, event);
+        World world = projectile.getWorld();
+        if (projectile.getShooter() instanceof Player player && rule(player, world) != null) {
+            denyEntityAction(player, world, event, projectile, null);
         }
     }
 
-    private void checkEntityAction(Player player, Entity target, ItemStack held, Cancellable event) {
-        Rule rule = rule(player);
-        if (rule != null) {
-            String mod = rule.item(held);
-            if (mod != null) {
-                deny(player, event, mod);
-            } else if (abilities != null && abilities.denyEntity(player, target)) {
-                event.setCancelled(true);
-            }
+    private void denyEntityAction(Player player, World world, Cancellable event, Entity entity, String itemMod) {
+        if (itemMod != null) {
+            deny(player, event, itemMod);
+        } else if (abilities != null && abilities.denyEntity(player, world, entity)) {
+            event.setCancelled(true);
         }
     }
 
@@ -435,6 +494,52 @@ public final class ModWhitelistGuard implements Listener {
             }
             deny(player, event, mod);
         }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onInventoryClick(InventoryClickEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player)) {
+            return;
+        }
+        Rule rule = rule(player);
+        if (rule == null) {
+            return;
+        }
+        int hotbar = event.getHotbarButton();
+        String mod = switch (event.getAction()) {
+            case PICKUP_ALL, PICKUP_SOME, PICKUP_HALF, PICKUP_ONE, MOVE_TO_OTHER_INVENTORY, CLONE_STACK ->
+                rule.item(event.getCurrentItem());
+            case PLACE_ALL, PLACE_SOME, PLACE_ONE, COLLECT_TO_CURSOR -> rule.item(event.getCursor());
+            case SWAP_WITH_CURSOR, UNKNOWN ->
+                firstDenied(rule.item(event.getCursor()), rule.item(event.getCurrentItem()));
+            case HOTBAR_SWAP, HOTBAR_MOVE_AND_READD -> firstDenied(rule.item(event.getCurrentItem()),
+                hotbar >= 0 && hotbar < 9 ? rule.item(player.getInventory().getItem(hotbar)) : null);
+            case NOTHING, DROP_ALL_CURSOR, DROP_ONE_CURSOR, DROP_ALL_SLOT, DROP_ONE_SLOT -> null;
+        };
+        deny(player, event, mod);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onInventoryDrag(InventoryDragEvent event) {
+        if (event.getWhoClicked() instanceof Player player) {
+            Rule rule = rule(player);
+            if (rule != null) {
+                String mod = rule.item(event.getOldCursor());
+                if (mod == null) {
+                    for (ItemStack item : event.getNewItems().values()) {
+                        mod = rule.item(item);
+                        if (mod != null) {
+                            break;
+                        }
+                    }
+                }
+                deny(player, event, mod);
+            }
+        }
+    }
+
+    private static String firstDenied(String first, String second) {
+        return first != null ? first : second;
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)

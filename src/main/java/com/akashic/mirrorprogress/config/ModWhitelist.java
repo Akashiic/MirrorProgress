@@ -2,8 +2,12 @@ package com.akashic.mirrorprogress.config;
 
 import com.akashic.mirrorprogress.group.GroupResolver;
 import com.akashic.mirrorprogress.group.WorldGroup;
+import java.io.StringReader;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -12,16 +16,86 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.yaml.snakeyaml.Yaml;
+import org.yaml.snakeyaml.constructor.SafeConstructor;
+import org.yaml.snakeyaml.error.YAMLException;
+import org.yaml.snakeyaml.nodes.MappingNode;
+import org.yaml.snakeyaml.nodes.Node;
+import org.yaml.snakeyaml.nodes.ScalarNode;
+import org.yaml.snakeyaml.nodes.SequenceNode;
+import org.yaml.snakeyaml.nodes.Tag;
 
 /** Mod allowlists for named groups of worlds, independently of the progress groups. */
 public record ModWhitelist(GroupResolver groups, Map<String, Set<String>> allowedByGroup) {
 
     public static final String FILE_NAME = "world-whitelist-mods.yml";
     public static final String LEGACY_FILE_NAME = "mods-por-mundo.yml";
+    public static final String LAST_GOOD_FILE_NAME = "world-whitelist-mods.last-good.yml";
     private static final Pattern MOD_ID = Pattern.compile("[a-z0-9_][a-z0-9_.|\\-]*");
     private static final Set<String> GROUP_KEYS = Set.of("nome", "mundos", "mods-permitidos");
     private static final Set<String> FILE_KEYS = Set.of("grupos", "canais-de-acoes");
+
+    public static YamlConfiguration readYaml(String content) throws InvalidConfigurationException {
+        // Bukkit's SnakeYAML accepts duplicate keys and silently discards the earlier rule.
+        try {
+            Node root = new Yaml().compose(new StringReader(content));
+            if (root != null) {
+                checkUniqueKeys(root);
+            }
+        } catch (YAMLException e) {
+            throw new InvalidConfigurationException(e);
+        }
+        var yaml = new YamlConfiguration();
+        yaml.options().pathSeparator('\0');
+        yaml.loadFromString(content);
+        return yaml;
+    }
+
+    private static void checkUniqueKeys(Node root) throws InvalidConfigurationException {
+        var scalars = new ScalarKeys();
+        Set<Node> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+        var pending = new ArrayDeque<Node>();
+        pending.push(root);
+        while (!pending.isEmpty()) {
+            Node node = pending.pop();
+            if (!visited.add(node)) {
+                continue;
+            }
+            if (node.isTwoStepsConstruction()) {
+                throw new InvalidConfigurationException("referência YAML circular");
+            }
+            if (node instanceof MappingNode mapping) {
+                Set<String> keys = new HashSet<>();
+                for (var entry : mapping.getValue()) {
+                    if (!(entry.getKeyNode() instanceof ScalarNode key) || Tag.NULL.equals(key.getTag())) {
+                        throw new InvalidConfigurationException("chave YAML inválida na linha "
+                            + (entry.getKeyNode().getStartMark().getLine() + 1));
+                    }
+                    if (!keys.add(scalars.name(key))) {
+                        throw new InvalidConfigurationException("chave duplicada '" + key.getValue()
+                            + "' na linha " + (key.getStartMark().getLine() + 1));
+                    }
+                    pending.push(entry.getValueNode());
+                }
+            } else if (node instanceof SequenceNode sequence) {
+                pending.addAll(sequence.getValue());
+            }
+        }
+    }
+
+    private static final class ScalarKeys extends SafeConstructor {
+        String name(ScalarNode key) {
+            // Bukkit converts parsed map keys to strings.
+            return Tag.MERGE.equals(key.getTag()) ? key.getValue() : String.valueOf(constructObject(key));
+        }
+    }
+
+    public static ModWhitelist emergencyVanillaOnly() {
+        var fallback = new WorldGroup("contingencia", "Contingência", List.of("*"));
+        return new ModWhitelist(new GroupResolver(List.of(fallback)), Map.of(fallback.id(), Set.of("minecraft")));
+    }
 
     public static ModWhitelist read(ConfigurationSection yaml) {
         if (!FILE_KEYS.containsAll(yaml.getKeys(false)) || !yaml.isConfigurationSection("grupos")) {

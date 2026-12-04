@@ -142,16 +142,18 @@ Em caso de empate entre curingas, vale o primeiro grupo no arquivo. Maiúsculas 
 Mundos que não correspondem a nenhum grupo ficam livres. Use `"*"` em um grupo para aplicar uma regra geral.
 
 `/mp status` mostra os grupos ativos e seus modids. O console avisa sobre modids que o Forge não reconhece.
-Um erro ao recarregar mantém as listas anteriores. Se o arquivo estiver inválido ao ligar o servidor,
-a whitelist fica inativa até a correção. Se o arquivo estiver válido e a leitura do registro Forge falhar
-na inicialização, as ações que exigem identificar itens e blocos ficam bloqueadas nos mundos listados.
+Um erro ao recarregar mantém as listas anteriores. O MirrorProgress rejeita chaves YAML repetidas.
+Se o arquivo estiver inválido ou faltar durante uma reinicialização, o plugin recupera a última versão
+válida. Quando a recuperação falha, entra em contingência vanilla em todos os mundos até a correção.
+Se a leitura do registro Forge falhar na inicialização, as ações que exigem identificar itens e blocos ficam
+bloqueadas nos mundos da política em vigor.
 
 Ao atualizar da versão 1.1.0, o plugin cria `world-whitelist-mods.yml` a partir de `mods-por-mundo.yml` se o novo
 arquivo ainda não existir. A migração cria um grupo por mundo configurado e preserva o arquivo antigo como referência.
 
-A whitelist verifica uso e colocação, quebra de blocos, ataques diretos, consumo, coleta do chão,
-receitas da bancada e a ejeção por dispensadores quando o Crucible publica o evento correspondente.
-Os itens que o jogador já possui continuam no inventário. Para manutenção, a permissão
+A whitelist verifica uso e colocação, quebra de blocos, ataques, consumo, coleta do chão, operações de
+inventário, receitas da bancada e a ejeção por dispensadores quando o Crucible publica o evento correspondente.
+Os itens que o jogador já possui permanecem disponíveis para descarte. Para manutenção, a permissão
 `mirrorprogress.mods.ignorar` libera as ações da whitelist para quem a receber. A permissão vem desativada
 por padrão, inclusive para operadores. Os bloqueios de
 armazenamento compartilhado em `config.yml` continuam a valer.
@@ -165,7 +167,8 @@ são bloqueados. Os canais internos do Minecraft e do Forge usados na conexão c
 O campo `canais-de-acoes` da versão 1.2.0 pode permanecer no YAML. Agora a regra abrange o canal inteiro.
 
 O plugin também verifica comandos Forge de jogadores, interações e ataques contra entidades de mods e projéteis
-de mods disparados pelo jogador quando o Bukkit expõe a ação. O evento de pré-conjuração do Ars Magica recebe
+de mods disparados pelo jogador quando o Bukkit expõe a ação. Impactos usam o mundo atingido, inclusive se
+o atirador já tiver mudado de mundo. O evento de pré-conjuração do Ars Magica recebe
 a mesma regra, preservando mana, habilidades aprendidas e os perfis. A permissão `mirrorprogress.mods.ignorar`
 vale para esses caminhos.
 
