@@ -141,7 +141,7 @@ Em caso de empate entre curingas, vale o primeiro grupo no arquivo. Maiúsculas 
 `minecraft` é incluído automaticamente. Omitir `mods-permitidos` também libera só o Minecraft.
 Mundos que não correspondem a nenhum grupo ficam livres. Use `"*"` em um grupo para aplicar uma regra geral.
 
-`/mp status` mostra os grupos ativos e seus modids. O console avisa sobre modids sem blocos ou itens registrados.
+`/mp status` mostra os grupos ativos e seus modids. O console avisa sobre modids que o Forge não reconhece.
 Um erro ao recarregar mantém as listas anteriores. Se o arquivo estiver inválido ao ligar o servidor,
 a whitelist fica inativa até a correção. Se o arquivo estiver válido e a leitura do registro Forge falhar
 na inicialização, as ações que exigem identificar itens e blocos ficam bloqueadas nos mundos listados.
@@ -152,30 +152,25 @@ arquivo ainda não existir. A migração cria um grupo por mundo configurado e p
 A whitelist verifica uso e colocação, quebra de blocos, ataques diretos, consumo, coleta do chão,
 receitas da bancada e a ejeção por dispensadores quando o Crucible publica o evento correspondente.
 Os itens que o jogador já possui continuam no inventário. Para manutenção, a permissão
-`mirrorprogress.mods.ignorar` libera as ações da whitelist para quem a receber. Os bloqueios de
+`mirrorprogress.mods.ignorar` libera as ações da whitelist para quem a receber. A permissão vem desativada
+por padrão, inclusive para operadores. Os bloqueios de
 armazenamento compartilhado em `config.yml` continuam a valer.
 
-#### Magias e habilidades
+#### Ações Forge, comandos e habilidades
 
-A mesma whitelist bloqueia as conjurações que passam pelo evento pré-conjuração do **Ars Magica 2** e o
-atalho de afinidade do Ars Magica 2.5 (`arsmagica2`). Também cobre os atalhos de poder, o uivo e o comando `/chant` do
-**Witchery** (`witchery`) e as ações biônicas reconhecidas do **Matter Overdrive** (`mo`).
-O bloqueio é aplicado à ação do jogador, inclusive com a mão vazia. Mana, habilidades aprendidas e dados
-do personagem continuam no perfil.
+Em mundos com whitelist, o MirrorProgress verifica automaticamente os canais de mods registrados no Forge.
+Pacotes do jogador em canais de mods fora da lista são bloqueados antes de chegar ao mod. Isso cobre atalhos,
+interfaces e pedidos de sincronização que usam esses canais. Canais de mod sem dono identificado também
+são bloqueados. Os canais internos do Minecraft e do Forge usados na conexão continuam disponíveis.
+O campo `canais-de-acoes` da versão 1.2.0 pode permanecer no YAML. Agora a regra abrange o canal inteiro.
 
-Para outros mods, `canais-de-acoes` é opcional. Use o nome exato de um canal Forge registrado pelo mod e
-os IDs das ações enviadas pelo cliente quando o protocolo usa um byte inicial para identificar a mensagem.
-O MirrorProgress descobre qual mod é dono do canal e aplica a whitelist desse mod ao mundo do jogador.
-Use os IDs da versão instalada. As mensagens de sincronização continuam passando quando seus IDs ficam fora desse mapa.
+O plugin também verifica comandos Forge de jogadores, interações e ataques contra entidades de mods e projéteis
+de mods disparados pelo jogador quando o Bukkit expõe a ação. O evento de pré-conjuração do Ars Magica recebe
+a mesma regra, preservando mana, habilidades aprendidas e os perfis. A permissão `mirrorprogress.mods.ignorar`
+vale para esses caminhos.
 
-```yaml
-canais-de-acoes:
-  CanalDoMod: [7, 12] # exemplo de IDs definidos pelo próprio mod
-```
-
-Máquinas, criaturas, efeitos já aplicados e poderes passivos podem continuar executando seus próprios ticks.
-Rituais automáticos, magias que ignoram o evento de pré-conjuração e ações que o mod executa diretamente no
-servidor precisam de uma integração específica.
+Poderes passivos e efeitos já aplicados, rituais automáticos e ações internas que não passam por um evento ou
+canal identificável dependem de integração com o mod. Máquinas já instaladas continuam executando seus ticks.
 
 ## 💬 Comandos (staff)
 

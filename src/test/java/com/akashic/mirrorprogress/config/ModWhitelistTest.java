@@ -75,20 +75,17 @@ class ModWhitelistTest {
     }
 
     @Test
-    void additionalActionsKeepExactChannelNamesAndOnlyAcceptPacketBytes() throws Exception {
+    void legacyPacketSelectorsCanRemainInExistingConfigs() throws Exception {
         ModWhitelist config = ModWhitelist.read(yaml("""
-            grupos: {}
+            grupos: {plots: {mundos: [akashic/plotworld]}}
             canais-de-acoes:
               Canal.De.Magias: [0, 23, 255, 23]
               OutroCanal: []
             """));
-        assertEquals(Set.of("Canal.De.Magias"), config.actionPackets().keySet());
-        assertEquals(Set.of(0, 23, 255), config.actionPackets().get("Canal.De.Magias"));
-        for (String invalid : List.of("[]", "{'FML|HS': [1]}", "{'MC|Brand': [1]}",
-            "{REGISTER: [1]}", "{Canal: [256]}", "{Canal: [-1]}", "{Canal: ['23']}", "{Canal: 23}")) {
-            assertThrows(IllegalArgumentException.class,
-                () -> ModWhitelist.read(yaml("grupos: {}\ncanais-de-acoes: " + invalid)), invalid);
-        }
+        assertEquals(Set.of("minecraft"), config.allowedByGroup().get("plots"));
+        assertEquals("plots", config.groups().groupOf("akashic/plotworld").id());
+        assertThrows(IllegalArgumentException.class,
+            () -> ModWhitelist.read(yaml("grupos: {}\ncanais-de-acoes: []")));
     }
 
     @Test

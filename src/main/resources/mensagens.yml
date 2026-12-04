@@ -17,6 +17,7 @@ bloqueio:
 mods-por-mundo:
   bloqueado: "&b✦ &fO conteúdo de &b{mod} &fnão é permitido neste mundo."
   habilidade: "&b✦ &fAs habilidades de &b{mod} &fnão estão disponíveis neste mundo."
+  acao-desconhecida: "&b✦ &fEsta ação de mod não pôde ser identificada e está bloqueada neste mundo."
   desconhecido: "&b✦ &fEste item ou bloco não foi identificado no registro deste mundo."
 
 comando:

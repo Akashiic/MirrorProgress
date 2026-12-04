@@ -15,13 +15,11 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 /** Mod allowlists for named groups of worlds, independently of the progress groups. */
-public record ModWhitelist(GroupResolver groups, Map<String, Set<String>> allowedByGroup,
-                           Map<String, Set<Integer>> actionPackets) {
+public record ModWhitelist(GroupResolver groups, Map<String, Set<String>> allowedByGroup) {
 
     public static final String FILE_NAME = "world-whitelist-mods.yml";
     public static final String LEGACY_FILE_NAME = "mods-por-mundo.yml";
     private static final Pattern MOD_ID = Pattern.compile("[a-z0-9_][a-z0-9_.|\\-]*");
-    private static final Pattern CHANNEL = Pattern.compile("[A-Za-z0-9_.|:\\-]{1,20}");
     private static final Set<String> GROUP_KEYS = Set.of("nome", "mundos", "mods-permitidos");
     private static final Set<String> FILE_KEYS = Set.of("grupos", "canais-de-acoes");
 
@@ -55,45 +53,18 @@ public record ModWhitelist(GroupResolver groups, Map<String, Set<String>> allowe
             var allowed = new LinkedHashSet<String>();
             allowed.add("minecraft");
             for (Object modId : modIds) {
-                if (!(modId instanceof String text) || !MOD_ID.matcher(normalize(text)).matches()) {
+                if (!(modId instanceof String text) || !isModId(normalize(text))) {
                     throw new IllegalArgumentException("modid inválido no grupo '" + id + "': " + modId);
                 }
                 allowed.add(normalize(text));
             }
             allowedByGroup.put(id, Collections.unmodifiableSet(allowed));
         }
-        return new ModWhitelist(new GroupResolver(groups), Collections.unmodifiableMap(allowedByGroup),
-            readActionPackets(yaml));
-    }
-
-    private static Map<String, Set<Integer>> readActionPackets(ConfigurationSection yaml) {
-        if (!yaml.contains("canais-de-acoes")) {
-            return Map.of();
+        // A 1.2.0 file may still contain selectors. The whole channel is now covered automatically.
+        if (yaml.contains("canais-de-acoes") && !yaml.isConfigurationSection("canais-de-acoes")) {
+            throw new IllegalArgumentException("'canais-de-acoes' era um mapa de canais na versão 1.2.0");
         }
-        var channels = yaml.getConfigurationSection("canais-de-acoes");
-        if (channels == null) {
-            throw new IllegalArgumentException("'canais-de-acoes' precisa de um mapa de canais com listas de IDs");
-        }
-        Map<String, Set<Integer>> packets = new LinkedHashMap<>();
-        for (var entry : channels.getValues(false).entrySet()) {
-            String channel = entry.getKey();
-            if (!CHANNEL.matcher(channel).matches() || channel.startsWith("FML") || channel.startsWith("MC|")
-                || channel.equals("REGISTER") || channel.equals("UNREGISTER")
-                || !(entry.getValue() instanceof List<?> ids)) {
-                throw new IllegalArgumentException("canal de ações inválido: " + channel);
-            }
-            Set<Integer> selected = new LinkedHashSet<>();
-            for (Object value : ids) {
-                if (!(value instanceof Integer id) || id < 0 || id > 255) {
-                    throw new IllegalArgumentException("ID de ação inválido no canal '" + channel + "': " + value);
-                }
-                selected.add(id);
-            }
-            if (!selected.isEmpty()) {
-                packets.put(channel, Set.copyOf(selected));
-            }
-        }
-        return Collections.unmodifiableMap(packets);
+        return new ModWhitelist(new GroupResolver(groups), Collections.unmodifiableMap(allowedByGroup));
     }
 
     /** Converts the previous exact-name format without widening any of its policies. */
@@ -120,5 +91,9 @@ public record ModWhitelist(GroupResolver groups, Map<String, Set<String>> allowe
 
     public static String normalize(String name) {
         return name.toLowerCase(Locale.ROOT);
+    }
+
+    public static boolean isModId(String id) {
+        return MOD_ID.matcher(id).matches();
     }
 }

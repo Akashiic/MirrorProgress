@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -23,7 +24,9 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
@@ -36,6 +39,7 @@ import org.bukkit.event.block.BlockMultiPlaceEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityShootBowEvent;
+import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.inventory.CraftItemEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerBucketEvent;
@@ -46,12 +50,13 @@ import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerPickupItemEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.scheduler.BukkitTask;
 
 /** Cancels supported block and item actions without changing the player's stored or live inventory. */
 public final class ModWhitelistGuard implements Listener {
 
     private static final String BYPASS = "mirrorprogress.mods.ignorar";
-    private static final String UNKNOWN = "?";
+    static final String UNKNOWN = "?";
     private static final long NOTICE_INTERVAL = TimeUnit.SECONDS.toNanos(2);
 
     record Rule(Set<String> allowed, RegistryIds.Namespaces registry) {
@@ -74,7 +79,7 @@ public final class ModWhitelistGuard implements Listener {
         }
     }
 
-    private record Policy(GroupResolver groups, Map<String, Rule> rules, Map<String, Set<Integer>> actionPackets) {
+    private record Policy(GroupResolver groups, Map<String, Rule> rules) {
         Rule ruleFor(String worldName) {
             WorldGroup group = groups.groupOf(worldName);
             return group == null ? null : rules.get(group.id());
@@ -85,6 +90,7 @@ public final class ModWhitelistGuard implements Listener {
     private final Map<UUID, Long> lastNotice = new HashMap<>();
     private Policy policy;
     private ForgeAbilityHooks abilities;
+    private BukkitTask channelWatch;
     private String startupError;
 
     public ModWhitelistGuard(MirrorProgressPlugin plugin) {
@@ -94,7 +100,9 @@ public final class ModWhitelistGuard implements Listener {
     public void start() {
         try {
             abilities = new ForgeAbilityHooks(this, plugin.getLogger());
-            abilities.installDefaults();
+            abilities.installEvents();
+            // Mods can register channels after Bukkit enables the plugin.
+            channelWatch = plugin.getServer().getScheduler().runTaskTimer(plugin, abilities::refreshChannels, 1L, 20L);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             plugin.getLogger().log(Level.WARNING, "Os ganchos Forge de habilidades estão indisponíveis.", e);
         }
@@ -108,6 +116,10 @@ public final class ModWhitelistGuard implements Listener {
 
     public void stop() {
         policy = null;
+        if (channelWatch != null) {
+            channelWatch.cancel();
+            channelWatch = null;
+        }
         if (abilities != null) {
             abilities.close();
             abilities = null;
@@ -137,20 +149,20 @@ public final class ModWhitelistGuard implements Listener {
                 registry = RegistryIds.namespaces();
             } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
                 if (starting) {
-                    policy = buildPolicy(config, RegistryIds.Namespaces.EMPTY);
+                    installPolicy(config, RegistryIds.Namespaces.EMPTY);
                 }
                 throw new IllegalArgumentException(ModWhitelist.FILE_NAME
                     + ": não foi possível ler o registro Forge (" + e + ")", e);
             }
-            if (abilities != null) {
-                abilities.installConfigured(config.actionPackets().keySet());
-            }
-            policy = buildPolicy(config, registry);
+            installPolicy(config, registry);
             Set<String> unknown = new LinkedHashSet<>();
             config.allowedByGroup().values().forEach(unknown::addAll);
             unknown.removeAll(registry.registered());
+            if (abilities != null) {
+                unknown.removeAll(abilities.loadedMods());
+            }
             if (!unknown.isEmpty()) {
-                plugin.getLogger().warning(ModWhitelist.FILE_NAME + ": modids sem blocos ou itens registrados: "
+                plugin.getLogger().warning(ModWhitelist.FILE_NAME + ": modids não encontrados no Forge: "
                     + String.join(", ", unknown));
             }
         }
@@ -185,10 +197,13 @@ public final class ModWhitelistGuard implements Listener {
         return yaml;
     }
 
-    private static Policy buildPolicy(ModWhitelist config, RegistryIds.Namespaces registry) {
+    private void installPolicy(ModWhitelist config, RegistryIds.Namespaces registry) {
         Map<String, Rule> result = new LinkedHashMap<>();
         config.allowedByGroup().forEach((group, allowed) -> result.put(group, new Rule(allowed, registry)));
-        return new Policy(config.groups(), Collections.unmodifiableMap(result), config.actionPackets());
+        policy = new Policy(config.groups(), Collections.unmodifiableMap(result));
+        if (abilities != null) {
+            abilities.refreshChannels();
+        }
     }
 
     public String startupError() {
@@ -212,12 +227,8 @@ public final class ModWhitelistGuard implements Listener {
         return rule == null || player.hasPermission(BYPASS) ? null : rule;
     }
 
-    boolean isConfiguredAction(String channel, int id) {
-        if (policy == null) {
-            return false;
-        }
-        Set<Integer> actions = policy.actionPackets().get(channel);
-        return actions != null && actions.contains(id);
+    boolean hasRules() {
+        return policy != null;
     }
 
     boolean denyAbility(Player player, String mod) {
@@ -225,8 +236,25 @@ public final class ModWhitelistGuard implements Listener {
         if (rule == null || rule.allowed().contains(mod)) {
             return false;
         }
-        inform(player, mod, "mods-por-mundo.habilidade");
+        inform(player, mod, UNKNOWN.equals(mod) ? "mods-por-mundo.acao-desconhecida" : "mods-por-mundo.habilidade");
         return true;
+    }
+
+    boolean denyAbility(Player player, Collection<String> owners) {
+        if (owners.isEmpty()) {
+            return false;
+        }
+        Rule rule = rule(player);
+        if (rule == null) {
+            return false;
+        }
+        for (String mod : owners) {
+            if (!rule.allowed().contains(mod)) {
+                inform(player, mod, "mods-por-mundo.habilidade");
+                return true;
+            }
+        }
+        return false;
     }
 
     private void deny(Player player, Cancellable event, String mod) {
@@ -313,13 +341,36 @@ public final class ModWhitelistGuard implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onInteractEntity(PlayerInteractEntityEvent event) {
-        checkItem(event.getPlayer(), event, event.getPlayer().getItemInHand());
+        Player player = event.getPlayer();
+        checkEntityAction(player, event.getRightClicked(), player.getItemInHand(), event);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onMelee(EntityDamageByEntityEvent event) {
         if (event.getDamager() instanceof Player player) {
-            checkItem(player, event, player.getItemInHand());
+            checkEntityAction(player, event.getEntity(), player.getItemInHand(), event);
+        } else if (event.getDamager() instanceof Projectile projectile && projectile.getShooter() instanceof Player player) {
+            checkEntityAction(player, projectile, null, event);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onProjectile(ProjectileLaunchEvent event) {
+        Projectile projectile = event.getEntity();
+        if (projectile.getShooter() instanceof Player player) {
+            checkEntityAction(player, projectile, null, event);
+        }
+    }
+
+    private void checkEntityAction(Player player, Entity target, ItemStack held, Cancellable event) {
+        Rule rule = rule(player);
+        if (rule != null) {
+            String mod = rule.item(held);
+            if (mod != null) {
+                deny(player, event, mod);
+            } else if (abilities != null && abilities.denyEntity(player, target)) {
+                event.setCancelled(true);
+            }
         }
     }
 

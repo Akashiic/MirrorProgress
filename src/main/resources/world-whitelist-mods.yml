@@ -13,7 +13,3 @@
 #       - "akashic/plots_*"
 #     mods-permitidos: [] # só Minecraft. Use [chisel] para liberar também o Chisel.
 grupos: {}
-
-# Opcional. Mapeia o nome exato de um canal Forge do mod para os IDs das suas ações.
-# Por padrão, as integrações conhecidas são carregadas automaticamente.
-canais-de-acoes: {}
