@@ -82,7 +82,7 @@ public final class AdminCommand implements TabExecutor {
         line(s, "&b/" + label + " diagnostico <jogador> [testar] &7- dados de mods no jogador");
         line(s, "&b/" + label + " backups <jogador> <grupo> &7- versões antigas do perfil");
         line(s, "&b/" + label + " restaurar <jogador> <grupo> <n> &7- voltar o perfil para o backup n");
-        line(s, "&b/" + label + " recarregar &7- reler config.yml, mensagens.yml e mods-por-mundo.yml");
+        line(s, "&b/" + label + " recarregar &7- reler config.yml, mensagens.yml e world-whitelist-mods.yml");
     }
 
     private void status(CommandSender s) {
@@ -91,8 +91,9 @@ public final class AdminCommand implements TabExecutor {
         if (plugin.modWhitelist().startupError() != null) {
             line(s, "&c" + plugin.modWhitelist().startupError());
         }
-        plugin.modWhitelist().forEachWorld((world, ids) ->
-            line(s, "&7Mods permitidos em &b" + world + "&7: &f" + String.join(", ", ids)));
+        plugin.modWhitelist().forEachGroup((group, ids) ->
+            line(s, "&7Mods permitidos em &b" + group.displayName() + " &8(" + group.id() + ")&7: &f"
+                + String.join(", ", ids) + " &8[" + String.join(", ", group.patterns()) + "]"));
         if (settings == null) {
             line(s, "&cconfig.yml com erro: trocas entre mundos bloqueadas até corrigir (/mp recarregar)");
             return;

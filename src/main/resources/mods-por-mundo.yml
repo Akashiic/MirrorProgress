@@ -1,5 +1,0 @@
-# MirrorProgress ✦ Mods por mundo
-# Use o nome do mundo no Bukkit/Multiverse e os modids do registro Forge (a parte antes de ":").
-# Um mundo listado sempre permite "minecraft". Uma lista vazia deixa apenas o conteúdo vanilla.
-# Exemplo: mundos: {plotworld: [chisel]}
-mundos: {}

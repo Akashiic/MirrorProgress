@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
@@ -14,7 +15,7 @@ import java.util.regex.Pattern;
  * with more fixed characters: {@code ilhas_*} beats {@code *}), so the default group can simply list {@code "*"} and
  * every other group names its worlds. A world that matches nothing belongs to the default group, so a new world never
  * escapes the system.
- * Pure Java (no Bukkit), cached per world name.
+ * With no default configured, a world that matches nothing has no group. Pure Java (no Bukkit), cached per world name.
  */
 public final class GroupResolver {
 
@@ -25,8 +26,12 @@ public final class GroupResolver {
     private final WorldGroup defaultGroup;
     private final Map<String, WorldGroup> exact = new LinkedHashMap<>();
     private final List<Glob> globs = new ArrayList<>();
-    private final Map<String, WorldGroup> cache = new ConcurrentHashMap<>();
+    private final Map<String, Optional<WorldGroup>> cache = new ConcurrentHashMap<>();
     private final List<String> warnings = new ArrayList<>();
+
+    public GroupResolver(Collection<WorldGroup> groups) {
+        this(groups, null);
+    }
 
     public GroupResolver(Collection<WorldGroup> groups, String defaultGroupId) {
         var byId = new LinkedHashMap<String, WorldGroup>();
@@ -36,7 +41,7 @@ public final class GroupResolver {
             }
         }
         WorldGroup fallback = byId.get(defaultGroupId);
-        if (fallback == null) {
+        if (defaultGroupId != null && fallback == null) {
             throw new IllegalArgumentException("o grupo-padrao '" + defaultGroupId + "' não está em 'grupos'");
         }
         this.groups = java.util.Collections.unmodifiableMap(byId);
@@ -66,20 +71,20 @@ public final class GroupResolver {
         globs.sort(java.util.Comparator.comparingInt(Glob::specificity).reversed());
     }
 
+    /** Returns the matching group, the configured default, or null when there is no default. */
     public WorldGroup groupOf(String worldName) {
-        return cache.computeIfAbsent(worldName.toLowerCase(Locale.ROOT), this::resolve);
+        return cache.computeIfAbsent(worldName.toLowerCase(Locale.ROOT), this::resolve).orElse(defaultGroup);
     }
 
-    private WorldGroup resolve(String world) {
+    private Optional<WorldGroup> resolve(String world) {
         WorldGroup group = exact.get(world);
         if (group != null) {
-            return group;
+            return Optional.of(group);
         }
         return globs.stream()
             .filter(glob -> glob.pattern().matcher(world).matches())
             .map(Glob::group)
-            .findFirst()
-            .orElse(defaultGroup);
+            .findFirst();
     }
 
     /** The group with this id, or null. */

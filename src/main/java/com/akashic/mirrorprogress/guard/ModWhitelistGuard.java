@@ -2,9 +2,13 @@ package com.akashic.mirrorprogress.guard;
 
 import com.akashic.mirrorprogress.MirrorProgressPlugin;
 import com.akashic.mirrorprogress.config.ModWhitelist;
+import com.akashic.mirrorprogress.group.GroupResolver;
+import com.akashic.mirrorprogress.group.WorldGroup;
+import com.akashic.mirrorprogress.util.AtomicFiles;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -69,9 +73,16 @@ public final class ModWhitelistGuard implements Listener {
         }
     }
 
+    private record Policy(GroupResolver groups, Map<String, Rule> rules) {
+        Rule ruleFor(String worldName) {
+            WorldGroup group = groups.groupOf(worldName);
+            return group == null ? null : rules.get(group.id());
+        }
+    }
+
     private final MirrorProgressPlugin plugin;
     private final Map<UUID, Long> lastNotice = new HashMap<>();
-    private Map<String, Rule> rules = Map.of();
+    private Policy policy;
     private String startupError;
 
     public ModWhitelistGuard(MirrorProgressPlugin plugin) {
@@ -94,66 +105,90 @@ public final class ModWhitelistGuard implements Listener {
 
     private void load(boolean starting) {
         var file = plugin.getDataFolder().toPath().resolve(ModWhitelist.FILE_NAME);
-        Map<String, Set<String>> worlds;
+        ModWhitelist config;
         try {
-            if (starting && Files.notExists(file)) {
-                plugin.saveResource(ModWhitelist.FILE_NAME, false);
-            }
-            var yaml = new YamlConfiguration();
-            yaml.options().pathSeparator('\0'); // Dots are legal in world names and are literal here.
-            try (var reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-                yaml.load(reader);
-            }
-            worlds = ModWhitelist.read(yaml);
+            config = loadConfiguration(file, starting);
         } catch (IOException | InvalidConfigurationException | IllegalArgumentException e) {
             throw new IllegalArgumentException(ModWhitelist.FILE_NAME + ": " + e.getMessage(), e);
         }
 
-        if (worlds.isEmpty()) {
-            rules = Map.of();
+        if (config.allowedByGroup().isEmpty()) {
+            policy = null;
         } else {
             RegistryIds.Namespaces registry;
             try {
                 registry = RegistryIds.namespaces();
             } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
                 if (starting) {
-                    rules = buildRules(worlds, RegistryIds.Namespaces.EMPTY);
+                    policy = buildPolicy(config, RegistryIds.Namespaces.EMPTY);
                 }
                 throw new IllegalArgumentException(ModWhitelist.FILE_NAME
                     + ": não foi possível ler o registro Forge (" + e + ")", e);
             }
-            rules = buildRules(worlds, registry);
+            policy = buildPolicy(config, registry);
             Set<String> unknown = new LinkedHashSet<>();
-            worlds.values().forEach(unknown::addAll);
+            config.allowedByGroup().values().forEach(unknown::addAll);
             unknown.removeAll(registry.registered());
             if (!unknown.isEmpty()) {
                 plugin.getLogger().warning(ModWhitelist.FILE_NAME + ": modids sem blocos ou itens registrados: "
                     + String.join(", ", unknown));
             }
         }
+        for (String warning : config.groups().warnings()) {
+            plugin.getLogger().warning(ModWhitelist.FILE_NAME + ": " + warning);
+        }
         startupError = null;
     }
 
-    private static Map<String, Rule> buildRules(Map<String, Set<String>> worlds, RegistryIds.Namespaces registry) {
+    private ModWhitelist loadConfiguration(Path file, boolean starting) throws IOException, InvalidConfigurationException {
+        if (starting && Files.notExists(file)) {
+            Path legacy = file.resolveSibling(ModWhitelist.LEGACY_FILE_NAME);
+            if (!Files.notExists(legacy)) {
+                YamlConfiguration migrated = ModWhitelist.migrateLegacy(readYaml(legacy));
+                ModWhitelist config = ModWhitelist.read(migrated);
+                AtomicFiles.write(file, migrated.saveToString().getBytes(StandardCharsets.UTF_8));
+                plugin.getLogger().info("Whitelist migrada de " + ModWhitelist.LEGACY_FILE_NAME + " para "
+                    + ModWhitelist.FILE_NAME + ".");
+                return config;
+            }
+            plugin.saveResource(ModWhitelist.FILE_NAME, false);
+        }
+        return ModWhitelist.read(readYaml(file));
+    }
+
+    private static YamlConfiguration readYaml(Path file) throws IOException, InvalidConfigurationException {
+        var yaml = new YamlConfiguration();
+        yaml.options().pathSeparator('\0'); // Dots in names are literal, including in keys in the old format.
+        try (var reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            yaml.load(reader);
+        }
+        return yaml;
+    }
+
+    private static Policy buildPolicy(ModWhitelist config, RegistryIds.Namespaces registry) {
         Map<String, Rule> result = new LinkedHashMap<>();
-        worlds.forEach((world, allowed) -> result.put(world, new Rule(allowed, registry)));
-        return Collections.unmodifiableMap(result);
+        config.allowedByGroup().forEach((group, allowed) -> result.put(group, new Rule(allowed, registry)));
+        return new Policy(config.groups(), Collections.unmodifiableMap(result));
     }
 
     public String startupError() {
         return startupError;
     }
 
-    public void forEachWorld(BiConsumer<String, Set<String>> consumer) {
-        rules.forEach((name, rule) -> consumer.accept(name, rule.allowed()));
+    public void forEachGroup(BiConsumer<WorldGroup, Set<String>> consumer) {
+        if (policy != null) {
+            for (WorldGroup group : policy.groups().groups()) {
+                consumer.accept(group, policy.rules().get(group.id()).allowed());
+            }
+        }
     }
 
     private Rule rule(Player player) {
-        return rules.isEmpty() ? null : rule(player, player.getWorld());
+        return policy == null ? null : rule(player, player.getWorld());
     }
 
     private Rule rule(Player player, World world) {
-        Rule rule = rules.isEmpty() ? null : rules.get(ModWhitelist.normalize(world.getName()));
+        Rule rule = policy == null ? null : policy.ruleFor(world.getName());
         return rule == null || player.hasPermission(BYPASS) ? null : rule;
     }
 
@@ -316,8 +351,8 @@ public final class ModWhitelistGuard implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDispense(BlockDispenseEvent event) {
-        if (!rules.isEmpty()) {
-            Rule rule = rules.get(ModWhitelist.normalize(event.getBlock().getWorld().getName()));
+        if (policy != null) {
+            Rule rule = policy.ruleFor(event.getBlock().getWorld().getName());
             if (rule != null && (rule.item(event.getItem()) != null || rule.block(event.getBlock()) != null)) {
                 event.setCancelled(true);
             }

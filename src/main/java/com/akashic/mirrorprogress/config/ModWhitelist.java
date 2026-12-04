@@ -1,5 +1,8 @@
 package com.akashic.mirrorprogress.config;
 
+import com.akashic.mirrorprogress.group.GroupResolver;
+import com.akashic.mirrorprogress.group.WorldGroup;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -9,42 +12,76 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
 
-/** Whitelists keyed by Bukkit world name, independently of progress groups. */
-public final class ModWhitelist {
+/** Mod allowlists for named groups of worlds, independently of the progress groups. */
+public record ModWhitelist(GroupResolver groups, Map<String, Set<String>> allowedByGroup) {
 
-    public static final String FILE_NAME = "mods-por-mundo.yml";
+    public static final String FILE_NAME = "world-whitelist-mods.yml";
+    public static final String LEGACY_FILE_NAME = "mods-por-mundo.yml";
     private static final Pattern MOD_ID = Pattern.compile("[a-z0-9_][a-z0-9_.|\\-]*");
+    private static final Set<String> GROUP_KEYS = Set.of("nome", "mundos", "mods-permitidos");
 
-    private ModWhitelist() {
-    }
-
-    public static Map<String, Set<String>> read(ConfigurationSection yaml) {
-        if (!yaml.getKeys(false).equals(Set.of("mundos")) || !yaml.isConfigurationSection("mundos")) {
-            throw new IllegalArgumentException("use 'mundos: {}' ou um mapa de mundos com listas de modids");
+    public static ModWhitelist read(ConfigurationSection yaml) {
+        if (!yaml.getKeys(false).equals(Set.of("grupos")) || !yaml.isConfigurationSection("grupos")) {
+            throw new IllegalArgumentException("use 'grupos: {}' ou defina os grupos com 'mundos' e 'mods-permitidos'");
         }
-        Map<String, Set<String>> worlds = new LinkedHashMap<>();
-        for (var entry : yaml.getConfigurationSection("mundos").getValues(false).entrySet()) {
-            String name = entry.getKey();
-            if (name.isBlank() || !name.equals(name.trim()) || name.indexOf('*') >= 0 || name.indexOf('?') >= 0) {
-                throw new IllegalArgumentException("nome de mundo inválido: " + name);
+        var groups = new ArrayList<WorldGroup>();
+        Map<String, Set<String>> allowedByGroup = new LinkedHashMap<>();
+        for (var entry : yaml.getConfigurationSection("grupos").getValues(false).entrySet()) {
+            String id = entry.getKey();
+            if (!(entry.getValue() instanceof ConfigurationSection group)
+                || !GROUP_KEYS.containsAll(group.getKeys(false))) {
+                throw new IllegalArgumentException("use 'nome', 'mundos' e 'mods-permitidos' no grupo '" + id + "'");
             }
-            if (!(entry.getValue() instanceof List<?> ids)) {
-                throw new IllegalArgumentException("o mundo '" + name + "' precisa de uma lista de modids");
+            if (!(group.get("nome", id) instanceof String name)
+                || !(group.get("mundos") instanceof List<?> worlds)
+                || !(group.get("mods-permitidos", List.of()) instanceof List<?> modIds)) {
+                throw new IllegalArgumentException("o grupo '" + id
+                    + "' precisa de uma lista de mundos, com nome e lista de modids opcionais");
             }
+            var patterns = new ArrayList<String>();
+            for (Object world : worlds) {
+                if (!(world instanceof String pattern) || pattern.isBlank() || !pattern.equals(pattern.trim())) {
+                    throw new IllegalArgumentException("padrão de mundo inválido no grupo '" + id + "': " + world);
+                }
+                patterns.add(pattern);
+            }
+            groups.add(new WorldGroup(id, name, patterns));
+
             var allowed = new LinkedHashSet<String>();
             allowed.add("minecraft");
-            for (Object id : ids) {
-                if (!(id instanceof String text) || !MOD_ID.matcher(normalize(text)).matches()) {
-                    throw new IllegalArgumentException("modid inválido em '" + name + "': " + id);
+            for (Object modId : modIds) {
+                if (!(modId instanceof String text) || !MOD_ID.matcher(normalize(text)).matches()) {
+                    throw new IllegalArgumentException("modid inválido no grupo '" + id + "': " + modId);
                 }
                 allowed.add(normalize(text));
             }
-            if (worlds.putIfAbsent(normalize(name), Collections.unmodifiableSet(allowed)) != null) {
-                throw new IllegalArgumentException("mundo repetido: " + name);
-            }
+            allowedByGroup.put(id, Collections.unmodifiableSet(allowed));
         }
-        return Collections.unmodifiableMap(worlds);
+        return new ModWhitelist(new GroupResolver(groups), Collections.unmodifiableMap(allowedByGroup));
+    }
+
+    /** Converts the previous exact-name format without widening any of its policies. */
+    public static YamlConfiguration migrateLegacy(ConfigurationSection legacy) {
+        if (!legacy.getKeys(false).equals(Set.of("mundos")) || !legacy.isConfigurationSection("mundos")) {
+            throw new IllegalArgumentException(LEGACY_FILE_NAME + " precisa de um mapa 'mundos'");
+        }
+        var grouped = new YamlConfiguration();
+        var groups = grouped.createSection("grupos");
+        var seen = new LinkedHashSet<String>();
+        for (var entry : legacy.getConfigurationSection("mundos").getValues(false).entrySet()) {
+            String world = entry.getKey();
+            if (world.isBlank() || !world.equals(world.trim()) || world.indexOf('*') >= 0 || world.indexOf('?') >= 0
+                || !seen.add(normalize(world)) || !(entry.getValue() instanceof List<?> ids)) {
+                throw new IllegalArgumentException("regra inválida para o mundo '" + world + "' em " + LEGACY_FILE_NAME);
+            }
+            var group = groups.createSection("mundo-" + seen.size());
+            group.set("nome", world);
+            group.set("mundos", List.of(world));
+            group.set("mods-permitidos", ids);
+        }
+        return grouped;
     }
 
     public static String normalize(String name) {

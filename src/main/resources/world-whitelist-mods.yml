@@ -1,0 +1,15 @@
+# MirrorProgress ✦ Mods por grupo de mundos
+# Use os nomes do Bukkit/Multiverse. Nomes exatos vencem, depois o curinga mais específico.
+# Entre padrões com a mesma especificidade, vale o primeiro grupo no arquivo.
+# Mundos sem grupo ficam livres. Use "*" para listar todos os mundos.
+# Minecraft é sempre permitido. Use os modids do Forge para liberar outros mods.
+#
+# Exemplo:
+# grupos:
+#   plots:
+#     nome: "Plots"
+#     mundos:
+#       - akashic/plotworld
+#       - "akashic/plots_*"
+#     mods-permitidos: [] # só Minecraft. Use [chisel] para liberar também o Chisel.
+grupos: {}

@@ -118,21 +118,36 @@ console diz qual id tirar da lista.
 
 ### ✦ Mods permitidos por mundo
 
-Edite `plugins/MirrorProgress/mods-por-mundo.yml` e execute `/mp recarregar`. Use o nome do mundo no
-Bukkit/Multiverse e o modid que aparece antes de `:` no identificador do Forge. Maiúsculas e minúsculas
-são equivalentes. Cada mundo tem sua própria lista, mesmo entre mundos com progresso compartilhado.
+Edite `plugins/MirrorProgress/world-whitelist-mods.yml` e execute `/mp recarregar`. Cada grupo reúne mundos que
+compartilham a mesma lista de mods permitidos. Os grupos da whitelist são independentes dos grupos de progresso.
+Use os nomes dos mundos no Bukkit/Multiverse e os modids que aparecem antes de `:` no registro do Forge.
 
 ```yaml
-mundos:
-  plotworld: []         # Só Minecraft
-  decoracao: [chisel]   # Minecraft + Chisel
+grupos:
+  plots:
+    nome: "Plots"
+    mundos:
+      - akashic/plotworld
+    mods-permitidos: [] # Só Minecraft
+  decoracao:
+    nome: "Decoração"
+    mundos:
+      - "akashic/decor_*"
+    mods-permitidos: [chisel] # Minecraft + Chisel
 ```
 
-`minecraft` é incluído automaticamente. Mundos fora da lista seguem as regras habituais do servidor.
-`/mp status` mostra as listas ativas. O console avisa sobre modids sem blocos ou itens registrados.
+Os nomes de mundo aceitam `*` e `?`. Nome exato tem prioridade, seguido pelo curinga mais específico.
+Em caso de empate entre curingas, vale o primeiro grupo no arquivo. Maiúsculas e minúsculas são equivalentes.
+`minecraft` é incluído automaticamente. Omitir `mods-permitidos` também libera só o Minecraft.
+Mundos que não correspondem a nenhum grupo ficam livres. Use `"*"` em um grupo para aplicar uma regra geral.
+
+`/mp status` mostra os grupos ativos e seus modids. O console avisa sobre modids sem blocos ou itens registrados.
 Um erro ao recarregar mantém as listas anteriores. Se o arquivo estiver inválido ao ligar o servidor,
 a whitelist fica inativa até a correção. Se o arquivo estiver válido e a leitura do registro Forge falhar
 na inicialização, as ações que exigem identificar itens e blocos ficam bloqueadas nos mundos listados.
+
+Ao atualizar da versão 1.1.0, o plugin cria `world-whitelist-mods.yml` a partir de `mods-por-mundo.yml` se o novo
+arquivo ainda não existir. A migração cria um grupo por mundo configurado e preserva o arquivo antigo como referência.
 
 A whitelist verifica uso e colocação, quebra de blocos, ataques diretos, consumo, coleta do chão,
 receitas da bancada e a ejeção por dispensadores quando o Crucible publica o evento correspondente.
@@ -156,13 +171,13 @@ dos eventos do Bukkit. Esses casos precisam de regras do próprio mod ou do serv
 | `/mp diagnostico <jogador> [testar]` | Dados de mods no jogador e quais são seguros. |
 | `/mp backups <jogador> <grupo>` | Versões antigas do perfil. |
 | `/mp restaurar <jogador> <grupo> <n>` | Volta o perfil para o backup `n` (o atual vira backup). |
-| `/mp recarregar` | Relê `config.yml`, `mensagens.yml` e `mods-por-mundo.yml`. |
+| `/mp recarregar` | Relê `config.yml`, `mensagens.yml` e `world-whitelist-mods.yml`. |
 
 ## 📁 Arquivos
 
 | Onde | O quê |
 |---|---|
-| `mods-por-mundo.yml` | Whitelist de modids por mundo. |
+| `world-whitelist-mods.yml` | Whitelist de modids por grupo de mundos. |
 | `perfis/<grupo>/<uuid>.yml` | O progresso guardado de cada jogador em cada grupo (dá para abrir e ler). |
 | `backups/<grupo>/<uuid>/` | As versões anteriores (as terminadas em `-atual` são do progresso que estava em uso). |
 | `logs/trocas-AAAA-MM.log` | Uma linha por troca: quem, de onde, para onde, quantos itens. |
