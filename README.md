@@ -155,9 +155,27 @@ Os itens que o jogador já possui continuam no inventário. Para manutenção, a
 `mirrorprogress.mods.ignorar` libera as ações da whitelist para quem a receber. Os bloqueios de
 armazenamento compartilhado em `config.yml` continuam a valer.
 
-Máquinas já instaladas continuam processando seus próprios ticks. Efeitos passivos de equipamentos, geração
-de mundo, comandos, editores e mods que alteram o mundo diretamente ou usam pacotes próprios podem agir fora
-dos eventos do Bukkit. Esses casos precisam de regras do próprio mod ou do servidor.
+#### Magias e habilidades
+
+A mesma whitelist bloqueia as conjurações que passam pelo evento pré-conjuração do **Ars Magica 2** e o
+atalho de afinidade do Ars Magica 2.5 (`arsmagica2`). Também cobre os atalhos de poder, o uivo e o comando `/chant` do
+**Witchery** (`witchery`) e as ações biônicas reconhecidas do **Matter Overdrive** (`mo`).
+O bloqueio é aplicado à ação do jogador, inclusive com a mão vazia. Mana, habilidades aprendidas e dados
+do personagem continuam no perfil.
+
+Para outros mods, `canais-de-acoes` é opcional. Use o nome exato de um canal Forge registrado pelo mod e
+os IDs das ações enviadas pelo cliente quando o protocolo usa um byte inicial para identificar a mensagem.
+O MirrorProgress descobre qual mod é dono do canal e aplica a whitelist desse mod ao mundo do jogador.
+Use os IDs da versão instalada. As mensagens de sincronização continuam passando quando seus IDs ficam fora desse mapa.
+
+```yaml
+canais-de-acoes:
+  CanalDoMod: [7, 12] # exemplo de IDs definidos pelo próprio mod
+```
+
+Máquinas, criaturas, efeitos já aplicados e poderes passivos podem continuar executando seus próprios ticks.
+Rituais automáticos, magias que ignoram o evento de pré-conjuração e ações que o mod executa diretamente no
+servidor precisam de uma integração específica.
 
 ## 💬 Comandos (staff)
 

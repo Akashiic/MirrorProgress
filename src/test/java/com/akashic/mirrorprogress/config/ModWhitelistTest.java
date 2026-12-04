@@ -75,6 +75,23 @@ class ModWhitelistTest {
     }
 
     @Test
+    void additionalActionsKeepExactChannelNamesAndOnlyAcceptPacketBytes() throws Exception {
+        ModWhitelist config = ModWhitelist.read(yaml("""
+            grupos: {}
+            canais-de-acoes:
+              Canal.De.Magias: [0, 23, 255, 23]
+              OutroCanal: []
+            """));
+        assertEquals(Set.of("Canal.De.Magias"), config.actionPackets().keySet());
+        assertEquals(Set.of(0, 23, 255), config.actionPackets().get("Canal.De.Magias"));
+        for (String invalid : List.of("[]", "{'FML|HS': [1]}", "{'MC|Brand': [1]}",
+            "{REGISTER: [1]}", "{Canal: [256]}", "{Canal: [-1]}", "{Canal: ['23']}", "{Canal: 23}")) {
+            assertThrows(IllegalArgumentException.class,
+                () -> ModWhitelist.read(yaml("grupos: {}\ncanais-de-acoes: " + invalid)), invalid);
+        }
+    }
+
+    @Test
     void malformedPoliciesAreRejectedRatherThanSilentlyDiscarded() {
         for (String invalid : new String[]{
             "",

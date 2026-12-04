@@ -18,6 +18,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
+import java.util.logging.Level;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.configuration.InvalidConfigurationException;
@@ -73,7 +74,7 @@ public final class ModWhitelistGuard implements Listener {
         }
     }
 
-    private record Policy(GroupResolver groups, Map<String, Rule> rules) {
+    private record Policy(GroupResolver groups, Map<String, Rule> rules, Map<String, Set<Integer>> actionPackets) {
         Rule ruleFor(String worldName) {
             WorldGroup group = groups.groupOf(worldName);
             return group == null ? null : rules.get(group.id());
@@ -83,6 +84,7 @@ public final class ModWhitelistGuard implements Listener {
     private final MirrorProgressPlugin plugin;
     private final Map<UUID, Long> lastNotice = new HashMap<>();
     private Policy policy;
+    private ForgeAbilityHooks abilities;
     private String startupError;
 
     public ModWhitelistGuard(MirrorProgressPlugin plugin) {
@@ -91,11 +93,26 @@ public final class ModWhitelistGuard implements Listener {
 
     public void start() {
         try {
+            abilities = new ForgeAbilityHooks(this, plugin.getLogger());
+            abilities.installDefaults();
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            plugin.getLogger().log(Level.WARNING, "Os ganchos Forge de habilidades estão indisponíveis.", e);
+        }
+        try {
             load(true);
         } catch (IllegalArgumentException e) {
             startupError = e.getMessage();
             plugin.getLogger().severe(startupError + ". Corrija e use /mp recarregar.");
         }
+    }
+
+    public void stop() {
+        policy = null;
+        if (abilities != null) {
+            abilities.close();
+            abilities = null;
+        }
+        lastNotice.clear();
     }
 
     /** A failed reload leaves the entire last working policy active. */
@@ -124,6 +141,9 @@ public final class ModWhitelistGuard implements Listener {
                 }
                 throw new IllegalArgumentException(ModWhitelist.FILE_NAME
                     + ": não foi possível ler o registro Forge (" + e + ")", e);
+            }
+            if (abilities != null) {
+                abilities.installConfigured(config.actionPackets().keySet());
             }
             policy = buildPolicy(config, registry);
             Set<String> unknown = new LinkedHashSet<>();
@@ -168,7 +188,7 @@ public final class ModWhitelistGuard implements Listener {
     private static Policy buildPolicy(ModWhitelist config, RegistryIds.Namespaces registry) {
         Map<String, Rule> result = new LinkedHashMap<>();
         config.allowedByGroup().forEach((group, allowed) -> result.put(group, new Rule(allowed, registry)));
-        return new Policy(config.groups(), Collections.unmodifiableMap(result));
+        return new Policy(config.groups(), Collections.unmodifiableMap(result), config.actionPackets());
     }
 
     public String startupError() {
@@ -192,6 +212,23 @@ public final class ModWhitelistGuard implements Listener {
         return rule == null || player.hasPermission(BYPASS) ? null : rule;
     }
 
+    boolean isConfiguredAction(String channel, int id) {
+        if (policy == null) {
+            return false;
+        }
+        Set<Integer> actions = policy.actionPackets().get(channel);
+        return actions != null && actions.contains(id);
+    }
+
+    boolean denyAbility(Player player, String mod) {
+        Rule rule = rule(player);
+        if (rule == null || rule.allowed().contains(mod)) {
+            return false;
+        }
+        inform(player, mod, "mods-por-mundo.habilidade");
+        return true;
+    }
+
     private void deny(Player player, Cancellable event, String mod) {
         if (mod != null) {
             event.setCancelled(true);
@@ -200,6 +237,10 @@ public final class ModWhitelistGuard implements Listener {
     }
 
     private void inform(Player player, String mod) {
+        inform(player, mod, UNKNOWN.equals(mod) ? "mods-por-mundo.desconhecido" : "mods-por-mundo.bloqueado");
+    }
+
+    private void inform(Player player, String mod, String key) {
         if (!player.isOnline()) {
             return;
         }
@@ -211,11 +252,7 @@ public final class ModWhitelistGuard implements Listener {
         }
         lastNotice.put(id, now);
         boolean actionBar = plugin.settings() != null && plugin.settings().notifyInActionBar;
-        if (UNKNOWN.equals(mod)) {
-            plugin.messages().notify(player, actionBar, "mods-por-mundo.desconhecido");
-        } else {
-            plugin.messages().notify(player, actionBar, "mods-por-mundo.bloqueado", "mod", mod);
-        }
+        plugin.messages().notify(player, actionBar, key, "mod", mod);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)

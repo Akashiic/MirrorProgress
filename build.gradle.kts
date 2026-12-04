@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "com.akashic"
-version = providers.gradleProperty("pluginVersion").getOrElse("1.1.1")
+version = providers.gradleProperty("pluginVersion").getOrElse("1.2.0")
 
 repositories {
     mavenCentral()
@@ -16,6 +16,8 @@ dependencies {
      * (see nms/Nms.java), so nothing server-internal is needed at compile time.
      */
     compileOnly(files("libs/crucible-api-1.7.10-staging-67b53034.jar"))
+    // The Forge 1.7.10 channel pipeline uses the Netty API bundled with the Minecraft server.
+    compileOnly("io.netty:netty-all:4.0.10.Final")
 
     testImplementation(files("libs/crucible-api-1.7.10-staging-67b53034.jar"))
     testImplementation("com.google.guava:guava:20.0")

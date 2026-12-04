@@ -100,6 +100,7 @@ public final class MirrorProgressPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        modWhitelist.stop();
         if (watchdog != null) {
             watchdog.cancel();
         }

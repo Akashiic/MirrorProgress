@@ -15,15 +15,18 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 /** Mod allowlists for named groups of worlds, independently of the progress groups. */
-public record ModWhitelist(GroupResolver groups, Map<String, Set<String>> allowedByGroup) {
+public record ModWhitelist(GroupResolver groups, Map<String, Set<String>> allowedByGroup,
+                           Map<String, Set<Integer>> actionPackets) {
 
     public static final String FILE_NAME = "world-whitelist-mods.yml";
     public static final String LEGACY_FILE_NAME = "mods-por-mundo.yml";
     private static final Pattern MOD_ID = Pattern.compile("[a-z0-9_][a-z0-9_.|\\-]*");
+    private static final Pattern CHANNEL = Pattern.compile("[A-Za-z0-9_.|:\\-]{1,20}");
     private static final Set<String> GROUP_KEYS = Set.of("nome", "mundos", "mods-permitidos");
+    private static final Set<String> FILE_KEYS = Set.of("grupos", "canais-de-acoes");
 
     public static ModWhitelist read(ConfigurationSection yaml) {
-        if (!yaml.getKeys(false).equals(Set.of("grupos")) || !yaml.isConfigurationSection("grupos")) {
+        if (!FILE_KEYS.containsAll(yaml.getKeys(false)) || !yaml.isConfigurationSection("grupos")) {
             throw new IllegalArgumentException("use 'grupos: {}' ou defina os grupos com 'mundos' e 'mods-permitidos'");
         }
         var groups = new ArrayList<WorldGroup>();
@@ -59,7 +62,38 @@ public record ModWhitelist(GroupResolver groups, Map<String, Set<String>> allowe
             }
             allowedByGroup.put(id, Collections.unmodifiableSet(allowed));
         }
-        return new ModWhitelist(new GroupResolver(groups), Collections.unmodifiableMap(allowedByGroup));
+        return new ModWhitelist(new GroupResolver(groups), Collections.unmodifiableMap(allowedByGroup),
+            readActionPackets(yaml));
+    }
+
+    private static Map<String, Set<Integer>> readActionPackets(ConfigurationSection yaml) {
+        if (!yaml.contains("canais-de-acoes")) {
+            return Map.of();
+        }
+        var channels = yaml.getConfigurationSection("canais-de-acoes");
+        if (channels == null) {
+            throw new IllegalArgumentException("'canais-de-acoes' precisa de um mapa de canais com listas de IDs");
+        }
+        Map<String, Set<Integer>> packets = new LinkedHashMap<>();
+        for (var entry : channels.getValues(false).entrySet()) {
+            String channel = entry.getKey();
+            if (!CHANNEL.matcher(channel).matches() || channel.startsWith("FML") || channel.startsWith("MC|")
+                || channel.equals("REGISTER") || channel.equals("UNREGISTER")
+                || !(entry.getValue() instanceof List<?> ids)) {
+                throw new IllegalArgumentException("canal de ações inválido: " + channel);
+            }
+            Set<Integer> selected = new LinkedHashSet<>();
+            for (Object value : ids) {
+                if (!(value instanceof Integer id) || id < 0 || id > 255) {
+                    throw new IllegalArgumentException("ID de ação inválido no canal '" + channel + "': " + value);
+                }
+                selected.add(id);
+            }
+            if (!selected.isEmpty()) {
+                packets.put(channel, Set.copyOf(selected));
+            }
+        }
+        return Collections.unmodifiableMap(packets);
     }
 
     /** Converts the previous exact-name format without widening any of its policies. */
