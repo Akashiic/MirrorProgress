@@ -178,6 +178,12 @@ armazenamento compartilhado em `config.yml` continuam a valer.
   Processamento. A ferramenta precisa estar em `ferramentas-permitidas` e na receita da bancada. A liberação
   permite os ingredientes exigidos por essa receita e a retirada do resultado da bancada.
 
+OPs podem editar a whitelist em jogo com `/mp liberar`. Segure o item no mundo cujo grupo deseja alterar.
+O comando salva no `world-whitelist-mods.yml` e aplica a alteração na hora a todos os mundos do grupo.
+`/mp liberar receita <ID>` usa a ferramenta na mão e o ID Forge exato do resultado. O comando também inclui a
+ferramenta em `ferramentas-permitidas` se necessário. O salvamento pode reformatar o YAML e remover comentários
+internos. Se houver mudanças de regras no disco, use `/mp recarregar` antes de registrar novas permissões.
+
 Essas listas permitem o uso direto e o manuseio dos itens. Blocos, entidades, dispensadores, comandos
 e canais Forge continuam seguindo `mods-permitidos`. Habilidades acionadas apenas por um pacote de mod
 dependem de uma integração que identifique a ação no servidor. A verificação de blocos afetados depende de o
@@ -214,6 +220,9 @@ canal identificável dependem de integração com o mod. Máquinas já instalada
 | `/mp restaurar <jogador> <grupo> <n>` | Volta o perfil para o backup `n` (o atual vira backup). |
 | `/mp recarregar` | Relê `config.yml`, `mensagens.yml` e `world-whitelist-mods.yml`. |
 | `/mp item [jogador]` | Mostra o ID Forge do item na mão e a chave da magia ativa, quando disponível. |
+| `/mp liberar item` | Adiciona o item na mão a `ferramentas-permitidas` no grupo atual. |
+| `/mp liberar magia` | Adiciona o item mágico na mão ou a magia ativa do Ars Magica 2 a `magias-permitidas`. |
+| `/mp liberar receita <ID Forge do resultado>` | Libera o resultado na bancada quando a receita usa a ferramenta na mão. |
 
 ## 📁 Arquivos
 

@@ -10,7 +10,7 @@ loadbefore: [Multiverse-Core, HoshiekyBlock]
 commands:
   mirrorprogress:
     description: Administração do MirrorProgress.
-    usage: "/<command> [status|info|item|ver|diagnostico|backups|restaurar|recarregar]"
+    usage: "/<command> [status|info|item|liberar|ver|diagnostico|backups|restaurar|recarregar]"
     aliases: [mp, mprogress]
 
 permissions:

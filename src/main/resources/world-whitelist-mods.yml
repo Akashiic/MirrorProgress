@@ -4,6 +4,7 @@
 # Mundos sem grupo ficam livres. Use "*" para listar todos os mundos.
 # Minecraft é sempre permitido. Use os modids do Forge para liberar outros mods.
 # Use /mp item com a ferramenta ou a magia na mão para copiar seu ID exato.
+# OPs podem usar /mp liberar item, /mp liberar magia ou /mp liberar receita <ID Forge do resultado>.
 #
 # Exemplo:
 # grupos:

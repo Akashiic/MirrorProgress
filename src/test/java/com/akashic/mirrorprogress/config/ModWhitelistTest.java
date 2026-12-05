@@ -15,6 +15,42 @@ import org.junit.jupiter.api.Test;
 class ModWhitelistTest {
 
     @Test
+    void commandsAppendInTheResolvedGroupAndInTheRequiredLists() throws Exception {
+        var yaml = yaml("""
+            grupos:
+              principal:
+                mundos: ["*"]
+              plots:
+                mundos: [akashic/plotworld]
+                ferramentas-permitidas: ["Mekanism:AtomicDisassembler"]
+                receitas-das-ferramentas:
+                  - ferramenta: "Mekanism:AtomicDisassembler"
+                    resultados: ["mod:preserved"]
+            """);
+        var initial = ModWhitelist.read(yaml);
+        var group = initial.groups().groupOf("akashic/plotworld");
+        String hammer = "allthemodiumlegacy:processing_hammer";
+        String spell = "arsmagica2:spell/" + "a".repeat(64);
+        assertTrue(initial.appendGrant(yaml, group, ModWhitelist.GrantKind.RECIPE, hammer, "mod:result"));
+        var edited = ModWhitelist.read(yaml(yaml.saveToString()));
+        assertTrue(edited.appendGrant(yaml, group, ModWhitelist.GrantKind.SPELL, spell, null));
+        assertTrue(edited.appendGrant(yaml, group, ModWhitelist.GrantKind.ITEM, "Chisel:chisel", null));
+        var persisted = ModWhitelist.read(yaml(yaml.saveToString()));
+        var allowance = persisted.allowedByGroup().get(group.id());
+
+        assertEquals(Set.of(hammer, "Mekanism:AtomicDisassembler", "Chisel:chisel"), allowance.tools());
+        assertEquals(Set.of(spell), allowance.spells());
+        assertEquals(Map.of(hammer, Set.of("mod:result"), "Mekanism:AtomicDisassembler", Set.of("mod:preserved")),
+            allowance.recipes());
+        assertEquals(initial.allowedByGroup().get("principal"), persisted.allowedByGroup().get("principal"));
+        String beforeDuplicate = yaml.saveToString();
+        assertTrue(!persisted.appendGrant(yaml, group, ModWhitelist.GrantKind.RECIPE, hammer, "mod:result"));
+        assertEquals(beforeDuplicate, yaml.saveToString());
+        assertTrue(!initial.samePolicy(persisted));
+        assertTrue(persisted.samePolicy(ModWhitelist.read(yaml(beforeDuplicate))));
+    }
+
+    @Test
     void exactItemsAndArsSpellKeysBelongOnlyToTheirGroup() throws Exception {
         String key = "arsmagica2:spell/" + "a".repeat(64);
         var config = ModWhitelist.read(yaml("""

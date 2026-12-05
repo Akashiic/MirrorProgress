@@ -1,6 +1,7 @@
 package com.akashic.mirrorprogress.command;
 
 import com.akashic.mirrorprogress.MirrorProgressPlugin;
+import com.akashic.mirrorprogress.config.ModWhitelist.GrantKind;
 import com.akashic.mirrorprogress.config.Settings;
 import com.akashic.mirrorprogress.group.WorldGroup;
 import com.akashic.mirrorprogress.mods.ExtendedPropertiesProvider;
@@ -29,13 +30,14 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
 /**
- * {@code /mirrorprogress} (or {@code /mp}): status, info, ver, diagnostico, backups, restaurar, recarregar.
+ * Administration commands for {@code /mirrorprogress} (or {@code /mp}).
  * Staff only; players never need a command, the system works by itself.
  */
 public final class AdminCommand implements TabExecutor {
 
     private static final List<String> SUBCOMMANDS =
         List.of("status", "info", "item", "ver", "diagnostico", "backups", "restaurar", "recarregar");
+    private static final String GRANT_USAGE = "/mp liberar item | magia | receita <ID Forge do resultado>";
 
     private final MirrorProgressPlugin plugin;
 
@@ -55,6 +57,7 @@ public final class AdminCommand implements TabExecutor {
                 case "status" -> status(sender);
                 case "info" -> info(sender, args);
                 case "item" -> identifyItem(sender, args);
+                case "liberar" -> grantHeld(sender, args);
                 case "ver" -> view(sender, args);
                 case "diagnostico" -> diagnose(sender, args);
                 case "backups" -> backups(sender, args);
@@ -80,6 +83,9 @@ public final class AdminCommand implements TabExecutor {
         line(s, "&b/" + label + " status &7- grupos, mundos e o que está ligado");
         line(s, "&b/" + label + " info <jogador> &7- em que grupo ele está e os perfis guardados");
         line(s, "&b/" + label + " item [jogador] &7- ID Forge e chave da magia na mão");
+        if (s instanceof Player player && player.isOp()) {
+            line(s, "&b/" + label + " liberar item|magia|receita &7- adiciona uma exceção no grupo do mundo atual");
+        }
         line(s, "&b/" + label + " ver <jogador> <grupo> [bau] &7- ver o inventário guardado (só leitura)");
         line(s, "&b/" + label + " diagnostico <jogador> [testar] &7- dados de mods no jogador");
         line(s, "&b/" + label + " backups <jogador> <grupo> &7- versões antigas do perfil");
@@ -158,6 +164,40 @@ public final class AdminCommand implements TabExecutor {
         line(sender, "&7Registro Forge &8· &f" + id.registryName());
         if (id.spellKey() != null) {
             line(sender, "&7Chave da magia ativa &8· &f" + id.spellKey());
+        }
+    }
+
+    private void grantHeld(CommandSender sender, String[] args) {
+        if (!(sender instanceof Player player)) {
+            line(sender, "&cUse este comando dentro do jogo, no mundo da whitelist.");
+            return;
+        }
+        if (!player.isOp()) {
+            plugin.messages().send(sender, "comando.sem-permissao");
+            return;
+        }
+        try {
+            GrantKind kind = args.length < 2 ? null : switch (args[1].toLowerCase(Locale.ROOT)) {
+                case "item" -> GrantKind.ITEM;
+                case "magia" -> GrantKind.SPELL;
+                case "receita" -> GrantKind.RECIPE;
+                default -> null;
+            };
+            if (kind == null || args.length != (kind == GrantKind.RECIPE ? 3 : 2)) {
+                line(sender, "&7Use &b" + GRANT_USAGE);
+                return;
+            }
+            String output = kind == GrantKind.RECIPE ? args[2] : null;
+            var result = plugin.modWhitelist().grantHeld(player, kind, output);
+            String entry = output == null ? result.entry() : result.entry() + " → " + output;
+            String group = result.group().id();
+            String message = result.changed() ? "&aLiberação salva e aplicada" : "&7Já permitido";
+            line(sender, "&b&lMirrorProgress &8· " + message + " &7em &f" + group + " &8· &f" + entry);
+            if (result.changed()) {
+                plugin.getLogger().info(player.getName() + " atualizou a whitelist de " + group + " · " + args[1] + " · " + entry);
+            }
+        } catch (IllegalArgumentException e) {
+            line(sender, "&b&lMirrorProgress &8· &c" + e.getMessage());
         }
     }
 
@@ -362,6 +402,13 @@ public final class AdminCommand implements TabExecutor {
         List<String> options = new ArrayList<>();
         if (args.length == 1) {
             options.addAll(SUBCOMMANDS);
+            if (sender instanceof Player player && player.isOp()) {
+                options.add("liberar");
+            }
+        } else if (args[0].equalsIgnoreCase("liberar")) {
+            if (args.length == 2 && sender instanceof Player player && player.isOp()) {
+                options.addAll(List.of("item", "magia", "receita"));
+            }
         } else if (args.length == 2 && !args[0].equalsIgnoreCase("recarregar") && !args[0].equalsIgnoreCase("status")) {
             for (Player p : Bukkit.getOnlinePlayers()) {
                 options.add(p.getName());

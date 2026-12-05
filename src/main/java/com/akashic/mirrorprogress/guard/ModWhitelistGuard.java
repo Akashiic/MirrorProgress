@@ -2,7 +2,6 @@ package com.akashic.mirrorprogress.guard;
 
 import com.akashic.mirrorprogress.MirrorProgressPlugin;
 import com.akashic.mirrorprogress.config.ModWhitelist;
-import com.akashic.mirrorprogress.group.GroupResolver;
 import com.akashic.mirrorprogress.group.WorldGroup;
 import com.akashic.mirrorprogress.nms.ArsMagicaSpells;
 import com.akashic.mirrorprogress.util.AtomicFiles;
@@ -15,6 +14,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -112,9 +112,9 @@ public final class ModWhitelistGuard implements Listener {
         }
     }
 
-    private record Policy(GroupResolver groups, Map<String, Rule> rules, RegistryIds.Namespaces registry) {
+    private record Policy(ModWhitelist config, Map<String, Rule> rules, RegistryIds.Namespaces registry) {
         Rule ruleFor(String worldName) {
-            WorldGroup group = groups.groupOf(worldName);
+            WorldGroup group = config.groups().groupOf(worldName);
             return group == null ? null : rules.get(group.id());
         }
     }
@@ -168,7 +168,7 @@ public final class ModWhitelistGuard implements Listener {
     }
 
     private void load(boolean starting) {
-        var file = plugin.getDataFolder().toPath().resolve(ModWhitelist.FILE_NAME);
+        var file = configFile();
         ModWhitelist config;
         YamlConfiguration yaml;
         try {
@@ -251,6 +251,10 @@ public final class ModWhitelistGuard implements Listener {
         return plugin.getDataFolder().toPath().resolve(ModWhitelist.LAST_GOOD_FILE_NAME);
     }
 
+    private Path configFile() {
+        return plugin.getDataFolder().toPath().resolve(ModWhitelist.FILE_NAME);
+    }
+
     private String restoreOnStartup() {
         ModWhitelist previous = null;
         Path backup = lastGoodFile();
@@ -282,7 +286,7 @@ public final class ModWhitelistGuard implements Listener {
         Map<String, Rule> result = new LinkedHashMap<>();
         config.allowedByGroup().forEach((group, allowed) -> result.put(group,
             new Rule(allowed, registry, allowed.spells().stream().anyMatch(ModWhitelist::isArsSpell))));
-        policy = new Policy(config.groups(), Collections.unmodifiableMap(result), registry);
+        policy = new Policy(config, Collections.unmodifiableMap(result), registry);
         if (abilities != null) {
             abilities.refreshChannels();
         }
@@ -294,13 +298,83 @@ public final class ModWhitelistGuard implements Listener {
 
     public void forEachGroup(BiConsumer<WorldGroup, ModWhitelist.Allowances> consumer) {
         if (policy != null) {
-            for (WorldGroup group : policy.groups().groups()) {
+            for (WorldGroup group : policy.config().groups().groups()) {
                 consumer.accept(group, policy.rules().get(group.id()).allowed());
             }
         }
     }
 
     public record ItemIdentity(String registryName, String spellKey) {
+    }
+
+    public record GrantResult(WorldGroup group, String entry, boolean changed) {
+    }
+
+    public GrantResult grantHeld(Player player, ModWhitelist.GrantKind kind, String result) {
+        if (startupError != null) {
+            throw new IllegalArgumentException("Corrija a whitelist e use /mp recarregar antes de fazer alterações.");
+        }
+        WorldGroup group = policy == null ? null : policy.config().groups().groupOf(player.getWorld().getName());
+        if (group == null) {
+            throw new IllegalArgumentException("Este mundo está fora da whitelist de mods.");
+        }
+        ItemStack held = player.getItemInHand();
+        if (held == null || held.getAmount() <= 0 || held.getType() == org.bukkit.Material.AIR) {
+            throw new IllegalArgumentException("Segure o item que você quer liberar.");
+        }
+        Rule rule = policy.rules().get(group.id());
+        String name = rule.itemName(held);
+        if (name == null) {
+            throw new IllegalArgumentException("O Forge não identificou o item na mão.");
+        }
+        String entry = name;
+        if (kind == ModWhitelist.GrantKind.SPELL && isArsCarrier(name)) {
+            entry = abilities == null ? null : abilities.heldSpellKey(held);
+            if (entry == null) {
+                throw new IllegalArgumentException("Segure um pergaminho ou selecione uma magia válida no livro.");
+            }
+        }
+        if (kind == ModWhitelist.GrantKind.RECIPE) {
+            if (name.startsWith("minecraft:")) {
+                throw new IllegalArgumentException("Segure a ferramenta de um mod usada na receita.");
+            }
+            if (result == null || !policy.registry().itemNames().containsValue(result)) {
+                throw new IllegalArgumentException("Resultado desconhecido no Forge. Confira o ID exato com /mp item.");
+            }
+        } else if (rule.itemMod(held) == null) {
+            return new GrantResult(group, entry, false);
+        }
+
+        Path file = configFile();
+        byte[] updated;
+        ModWhitelist edited;
+        try {
+            String original = Files.readString(file, StandardCharsets.UTF_8);
+            YamlConfiguration yaml = ModWhitelist.readYaml(original);
+            ModWhitelist disk = ModWhitelist.read(yaml);
+            if (!disk.samePolicy(policy.config())) {
+                throw new IllegalArgumentException("A whitelist no disco mudou. Use /mp recarregar e tente novamente.");
+            }
+            if (!disk.appendGrant(yaml, group, kind, entry, result)) {
+                return new GrantResult(group, entry, false);
+            }
+            String serialized = yaml.saveToString();
+            edited = ModWhitelist.read(ModWhitelist.readYaml(serialized));
+            updated = serialized.getBytes(StandardCharsets.UTF_8);
+            if (!original.equals(Files.readString(file, StandardCharsets.UTF_8))) {
+                throw new IllegalArgumentException("A whitelist mudou durante a operação. Tente novamente após /mp recarregar.");
+            }
+            AtomicFiles.write(file, updated);
+        } catch (IOException | InvalidConfigurationException e) {
+            throw new IllegalArgumentException("Falha ao editar " + ModWhitelist.FILE_NAME + " · " + e.getMessage(), e);
+        }
+        installPolicy(edited, policy.registry());
+        try {
+            AtomicFiles.write(lastGoodFile(), updated);
+        } catch (IOException e) {
+            plugin.getLogger().log(Level.WARNING, "Whitelist aplicada. Falha ao atualizar a última cópia válida.", e);
+        }
+        return new GrantResult(group, entry, true);
     }
 
     @SuppressWarnings("deprecation")
