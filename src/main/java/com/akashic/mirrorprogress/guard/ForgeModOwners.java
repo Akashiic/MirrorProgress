@@ -89,6 +89,11 @@ final class ForgeModOwners {
         return loaded;
     }
 
+    /** The mods whose jar holds this class (empty when unknown). */
+    Set<String> ofClass(Class<?> type) {
+        return classOwners.get(type);
+    }
+
     Set<String> command(Object command) throws ReflectiveOperationException {
         Set<String> owners = classOwners.get(command.getClass());
         if (owners.size() < 2) {

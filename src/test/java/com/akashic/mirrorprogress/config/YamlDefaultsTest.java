@@ -37,7 +37,7 @@ class YamlDefaultsTest {
         var update = YamlDefaults.update(file, bundled(ModWhitelist.FILE_NAME), Set.of("grupos"), ModWhitelist::read);
         var result = ModWhitelist.read(update.config());
         assertTrue(update.written());
-        assertEquals(List.of(ModWhitelist.ABSOLUTE, "avisos-de-bloqueio"), update.added());
+        assertEquals(List.of(ModWhitelist.ABSOLUTE, "mods-de-habilidades", "avisos-de-bloqueio"), update.added());
         assertFalse(result.absolute());
         assertTrue(result.blockNotices());
         assertEquals("plots", result.groups().groupOf("plotworld").id());

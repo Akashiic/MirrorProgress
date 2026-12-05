@@ -20,7 +20,7 @@ final class StatusPage {
     record Group(String id, String name, boolean isDefault, List<String> worlds, int online, List<String> blocked) {
     }
 
-    record Whitelist(String mode, List<Rule> rules) {
+    record Whitelist(String mode, List<Rule> rules, Set<String> abilityMods) {
     }
 
     record Rule(String id, String name, List<String> worlds, Set<String> mods, Set<String> tools, Set<String> spells,
@@ -94,7 +94,9 @@ final class StatusPage {
             panel.center(ChatLine.of("&8Nenhum mundo restrito &7• ").hover("&bworld-whitelist-mods.yml",
                 "&7Liste os mundos e os mods permitidos em cada grupo,\n&7depois use &b/mp recarregar&7."));
         } else {
-            panel.center(ChatLine.of("&7Modo ").hover("&f&l" + whitelist.mode(), modeHelp(whitelist.mode()))
+            String abilities = whitelist.abilityMods().isEmpty() ? ""
+                : "\n&7Habilidades por pacote barradas: &f" + String.join(", ", whitelist.abilityMods());
+            panel.center(ChatLine.of("&7Modo ").hover("&f&l" + whitelist.mode(), modeHelp(whitelist.mode()) + abilities)
                 .add("  &8•  &7" + plural(whitelist.rules().size(), "grupo", "grupos")));
         }
         for (Rule rule : whitelist.rules()) {

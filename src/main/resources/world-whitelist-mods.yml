@@ -26,6 +26,11 @@
 # true (absoluta): também filtra inventário, coleta, receitas, entidades, comandos e canais Forge dos mods.
 restricao-absoluta: false
 
+# Mods cujas habilidades são ativadas só por pacotes de rede próprios, sem evento do Forge para cancelar (como as
+# habilidades do ChromatiCraft). No modo leve, os pacotes deles são barrados nos grupos que não os permitem, e as
+# habilidades que estavam ligadas são desligadas. No modo absoluto, todos os mods de fora da lista já são barrados.
+mods-de-habilidades: [chromaticraft, akashic_chromatic_expansion]
+
 # Avisar o jogador quando uma ação for bloqueada. A mesma tentativa repetida logo em seguida não repete o aviso.
 avisos-de-bloqueio: true
 

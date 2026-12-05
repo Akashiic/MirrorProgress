@@ -31,6 +31,21 @@ class ModWhitelistTest {
     }
 
     @Test
+    void abilityModsDefaultToChromatiCraftAndCanBeChanged() throws Exception {
+        var defaults = ModWhitelist.read(yaml("grupos: {plots: {mundos: [plots]}}"));
+        assertEquals(ModWhitelist.DEFAULT_ABILITY_MODS, defaults.abilityMods());
+        var custom = ModWhitelist.read(yaml("mods-de-habilidades: [ChromatiCraft, botania]\ngrupos: {}"));
+        assertEquals(Set.of("chromaticraft", "botania"), custom.abilityMods());
+        var none = ModWhitelist.read(yaml("mods-de-habilidades: []\ngrupos: {}"));
+        assertEquals(Set.of(), none.abilityMods());
+        assertFalse(defaults.samePolicy(ModWhitelist.read(yaml("mods-de-habilidades: []\ngrupos: {plots: {mundos: [plots]}}"))));
+        for (String bad : List.of("mods-de-habilidades: chromaticraft", "mods-de-habilidades: [minecraft]",
+            "mods-de-habilidades: ['mod com espaço']")) {
+            assertThrows(IllegalArgumentException.class, () -> ModWhitelist.read(yaml(bad + "\ngrupos: {}")), bad);
+        }
+    }
+
+    @Test
     void breakingModBlocksIsAllowedByDefaultAndConfigurablePerGroup() throws Exception {
         var config = ModWhitelist.read(yaml("""
             grupos:

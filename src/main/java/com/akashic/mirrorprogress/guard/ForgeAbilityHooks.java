@@ -50,6 +50,10 @@ final class ForgeAbilityHooks {
     private int channelCount = -1;
     private int ticksSinceScan;
     private ArsMagicaSpells arsSpells;
+    private Method playerHandle;
+    private Method chromaAbilitiesOn;
+    private Method chromaSetToPlayer;
+    private Method chromaOnRemove;
 
     ForgeAbilityHooks(ModWhitelistGuard guard, Logger logger) throws ReflectiveOperationException {
         this.guard = guard;
@@ -70,6 +74,54 @@ final class ForgeAbilityHooks {
         getChannel = registry.getMethod("getChannel", String.class, side);
         channelOwner = (AttributeKey<?>) registry.getField("MOD_CONTAINER").get(null);
         channelNames = registry.getMethod("channelNamesFor", side);
+        installChromatiCraft();
+    }
+
+    /** ChromatiCraft keeps toggled abilities in the player's data and runs them every tick. */
+    private void installChromatiCraft() {
+        try {
+            Class<?> abilities = load("Reika.ChromatiCraft.Registry.Chromabilities");
+            Class<?> ability = load("Reika.ChromatiCraft.API.AbilityAPI$Ability");
+            Class<?> player = load("net.minecraft.entity.player.EntityPlayer");
+            chromaAbilitiesOn = abilities.getMethod("getAbilitiesOn", player);
+            chromaSetToPlayer = abilities.getMethod("setToPlayer", player, boolean.class, ability);
+            chromaOnRemove = ability.getMethod("onRemoveFromPlayer", player);
+            playerHandle = load(Bukkit.getServer().getClass().getPackageName() + ".entity.CraftPlayer").getMethod("getHandle");
+            logger.info("Whitelist: habilidades do ChromatiCraft conectadas.");
+        } catch (ClassNotFoundException ignored) {
+            // ChromatiCraft is optional.
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            chromaAbilitiesOn = null;
+            logger.log(Level.WARNING, "Não foi possível conectar as habilidades do ChromatiCraft à whitelist.", e);
+        }
+    }
+
+    boolean hasChromatiCraft() {
+        return chromaAbilitiesOn != null;
+    }
+
+    /** Switches off, as ChromatiCraft itself does, every enabled ability whose mods this world does not allow. */
+    void switchOffAbilities(Player player) {
+        if (chromaAbilitiesOn == null) {
+            return;
+        }
+        try {
+            Object handle = playerHandle.invoke(player);
+            for (var entry : ((java.util.Map<?, ?>) chromaAbilitiesOn.invoke(null, handle)).entrySet()) {
+                if (!Boolean.TRUE.equals(entry.getValue())) {
+                    continue;
+                }
+                Object ability = entry.getKey();
+                Set<String> mods = new java.util.TreeSet<>(owners.ofClass(ability.getClass()));
+                mods.add("chromaticraft"); // Every ability runs on ChromatiCraft's engine.
+                if (guard.denyAbility(player, player.getWorld(), mods)) {
+                    chromaSetToPlayer.invoke(null, handle, false, ability);
+                    chromaOnRemove.invoke(ability, handle);
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            reportFailure(e);
+        }
     }
 
     void installEvents(Nms nms) {
@@ -133,8 +185,8 @@ final class ForgeAbilityHooks {
     }
 
     void refreshChannels() {
-        if (!guard.hasAbsoluteRules()) {
-            channelCount = -1; // Refresh immediately if the absolute mode is enabled again.
+        if (!guard.filtersPackets()) {
+            channelCount = -1; // Refresh immediately once packets are filtered again.
             return;
         }
         try {
@@ -167,7 +219,7 @@ final class ForgeAbilityHooks {
         String owner = owners.modId(channel.attr(channelOwner).get());
         if (owner == null || !ForgeModOwners.SYSTEM_MODS.contains(owner)) {
             register(channel.pipeline(), "fml:outbound", "mirrorprogress:whitelist", packet -> {
-                if (!guard.hasAbsoluteRules() || !proxyPacket.isInstance(packet)) {
+                if (!guard.filtersPackets() || !proxyPacket.isInstance(packet)) {
                     return false;
                 }
                 Object handler = packetHandler.invoke(packet);

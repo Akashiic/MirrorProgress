@@ -214,6 +214,12 @@ interfaces e pedidos de sincronização que usam esses canais. Canais de mod sem
 são bloqueados. Os canais internos do Minecraft e do Forge usados na conexão continuam disponíveis.
 O campo `canais-de-acoes` da versão 1.2.0 pode permanecer no YAML. Agora a regra abrange o canal inteiro.
 
+`mods-de-habilidades` (padrão `[chromaticraft, akashic_chromatic_expansion]`) lista os mods cujas habilidades são
+ativadas só por pacotes de rede próprios, sem evento do Forge para cancelar. No modo leve, os pacotes desses mods são
+barrados nos grupos que não os permitem (com aviso ao jogador). As habilidades do ChromatiCraft que ficam ligadas
+sozinhas (e as do Akashic Chromatic Expansion, que rodam nele) são desligadas a cada meio segundo, do mesmo jeito que o
+próprio ChromatiCraft desliga, enquanto o jogador está num desses mundos.
+
 Os dois modos verificam disparos e impactos de projéteis de mods quando o Bukkit identifica o projétil e o
 jogador que disparou. Impactos usam o mundo atingido, inclusive se o atirador já tiver mudado de mundo.
 O evento de pré-conjuração do Ars Magica também é verificado, preservando mana, habilidades aprendidas e perfis.

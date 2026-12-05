@@ -144,6 +144,7 @@ public final class ModWhitelistGuard implements Listener {
     private Policy policy;
     private ForgeAbilityHooks abilities;
     private BukkitTask channelWatch;
+    private BukkitTask abilitySweep;
     private String startupError;
     private boolean noticeFailureLogged;
 
@@ -157,6 +158,9 @@ public final class ModWhitelistGuard implements Listener {
             abilities.installEvents(plugin.nms());
             // Mods can register channels after Bukkit enables the plugin.
             channelWatch = plugin.getServer().getScheduler().runTaskTimer(plugin, abilities::refreshChannels, 1L, 1L);
+            if (abilities.hasChromatiCraft()) {
+                abilitySweep = plugin.getServer().getScheduler().runTaskTimer(plugin, this::sweepAbilities, 20L, 10L);
+            }
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             plugin.getLogger().log(Level.WARNING, "Os ganchos Forge de habilidades estão indisponíveis.", e);
         }
@@ -174,6 +178,10 @@ public final class ModWhitelistGuard implements Listener {
         if (channelWatch != null) {
             channelWatch.cancel();
             channelWatch = null;
+        }
+        if (abilitySweep != null) {
+            abilitySweep.cancel();
+            abilitySweep = null;
         }
         if (abilities != null) {
             abilities.close();
@@ -326,6 +334,10 @@ public final class ModWhitelistGuard implements Listener {
 
     public String startupError() {
         return startupError;
+    }
+
+    public java.util.Set<String> abilityMods() {
+        return policy == null ? java.util.Set.of() : policy.config().abilityMods();
     }
 
     public String mode() {
@@ -482,9 +494,36 @@ public final class ModWhitelistGuard implements Listener {
         return hasAbsoluteRules() ? rule(player) : null;
     }
 
+    /** Whether any player packet can be filtered: every mod in the absolute mode, the ability mods in the light one. */
+    boolean filtersPackets() {
+        return policy != null && (policy.config().absolute() || !policy.config().abilityMods().isEmpty());
+    }
+
     boolean denyForgePacket(Player player, String mod) {
-        Rule rule = absoluteRule(player);
-        return rule != null && !rule.allowed().mods().contains(mod);
+        Rule rule = rule(player);
+        if (rule == null || rule.allowed().mods().contains(mod)) {
+            return false;
+        }
+        if (policy.config().absolute()) {
+            return true;
+        }
+        if (policy.config().abilityMods().contains(mod)) {
+            inform(player, mod, "mods-por-mundo.habilidade");
+            return true;
+        }
+        return false;
+    }
+
+    /** Toggled abilities of mods that keep running by themselves (ChromatiCraft) are switched off here. */
+    private void sweepAbilities() {
+        if (policy == null || abilities == null) {
+            return;
+        }
+        for (Player player : plugin.getServer().getOnlinePlayers()) {
+            if (rule(player) != null) {
+                abilities.switchOffAbilities(player);
+            }
+        }
     }
 
     boolean denyArsSpell(Player player, Predicate<Set<String>> allowsCast) {

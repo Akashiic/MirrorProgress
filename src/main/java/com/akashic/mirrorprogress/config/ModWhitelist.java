@@ -30,7 +30,13 @@ import org.yaml.snakeyaml.nodes.Tag;
 
 /** Mod allowlists for named groups of worlds, independently of the progress groups. */
 public record ModWhitelist(GroupResolver groups, Map<String, Allowances> allowedByGroup, boolean absolute,
-                           boolean blockNotices) {
+                           boolean blockNotices, Set<String> abilityMods) {
+
+    /**
+     * Mods whose abilities are triggered only by their own network packets (no Forge event to cancel). In the light
+     * mode their packets are dropped in the worlds of groups that do not allow them.
+     */
+    public static final Set<String> DEFAULT_ABILITY_MODS = Set.of("chromaticraft", "akashic_chromatic_expansion");
 
     /**
      * @param breakModBlocks whether blocks of mods outside the list can be broken; what they drop that the group
@@ -48,6 +54,7 @@ public record ModWhitelist(GroupResolver groups, Map<String, Allowances> allowed
     public static final String ABSOLUTE = "restricao-absoluta";
     private static final String NOTICES = "avisos-de-bloqueio";
     private static final String BREAK = "quebrar-blocos-de-mods";
+    private static final String ABILITY_MODS = "mods-de-habilidades";
 
     public static final String FILE_NAME = "world-whitelist-mods.yml";
     public static final String LEGACY_FILE_NAME = "mods-por-mundo.yml";
@@ -61,7 +68,7 @@ public record ModWhitelist(GroupResolver groups, Map<String, Allowances> allowed
         "arsmagica2:magitechStaff");
     private static final Set<String> GROUP_KEYS = Set.of("nome", "mundos", "mods-permitidos", TOOLS, SPELLS, RECIPES,
         BREAK);
-    private static final Set<String> FILE_KEYS = Set.of("grupos", "canais-de-acoes", ABSOLUTE, NOTICES);
+    private static final Set<String> FILE_KEYS = Set.of("grupos", "canais-de-acoes", ABSOLUTE, NOTICES, ABILITY_MODS);
 
     public static YamlConfiguration readYaml(String content) throws InvalidConfigurationException {
         // Bukkit's SnakeYAML accepts duplicate keys and silently discards the earlier rule.
@@ -121,7 +128,8 @@ public record ModWhitelist(GroupResolver groups, Map<String, Allowances> allowed
     public static ModWhitelist emergencyVanillaOnly() {
         var fallback = new WorldGroup("contingencia", "Contingência", List.of("*"));
         return new ModWhitelist(new GroupResolver(List.of(fallback)),
-            Map.of(fallback.id(), new Allowances(Set.of("minecraft"), Set.of(), Set.of(), Map.of(), false)), true, true);
+            Map.of(fallback.id(), new Allowances(Set.of("minecraft"), Set.of(), Set.of(), Map.of(), false)), true, true,
+            DEFAULT_ABILITY_MODS);
     }
 
     public static ModWhitelist read(ConfigurationSection yaml) {
@@ -168,7 +176,24 @@ public record ModWhitelist(GroupResolver groups, Map<String, Allowances> allowed
             throw new IllegalArgumentException("'canais-de-acoes' era um mapa de canais na versão 1.2.0");
         }
         return new ModWhitelist(new GroupResolver(groups), Collections.unmodifiableMap(allowedByGroup),
-            readFlag(yaml, ABSOLUTE, false), readFlag(yaml, NOTICES, true));
+            readFlag(yaml, ABSOLUTE, false), readFlag(yaml, NOTICES, true), readAbilityMods(yaml));
+    }
+
+    private static Set<String> readAbilityMods(ConfigurationSection yaml) {
+        if (!yaml.contains(ABILITY_MODS)) {
+            return DEFAULT_ABILITY_MODS;
+        }
+        if (!(yaml.get(ABILITY_MODS) instanceof List<?> ids)) {
+            throw new IllegalArgumentException("'" + ABILITY_MODS + "' precisa ser uma lista de modids");
+        }
+        var mods = new LinkedHashSet<String>();
+        for (Object id : ids) {
+            if (!(id instanceof String text) || !isModId(normalize(text)) || normalize(text).equals("minecraft")) {
+                throw new IllegalArgumentException("modid inválido em '" + ABILITY_MODS + "': " + id);
+            }
+            mods.add(normalize(text));
+        }
+        return Collections.unmodifiableSet(mods);
     }
 
     private static boolean readGroupFlag(ConfigurationSection group, String id, String key, boolean fallback) {
@@ -187,7 +212,7 @@ public record ModWhitelist(GroupResolver groups, Map<String, Allowances> allowed
 
     public boolean samePolicy(ModWhitelist other) {
         // Group order breaks ties among world patterns.
-        return absolute == other.absolute && blockNotices == other.blockNotices
+        return absolute == other.absolute && blockNotices == other.blockNotices && abilityMods.equals(other.abilityMods)
             && List.copyOf(groups.groups()).equals(List.copyOf(other.groups.groups()))
             && allowedByGroup.equals(other.allowedByGroup);
     }

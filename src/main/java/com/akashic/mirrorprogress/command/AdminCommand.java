@@ -174,7 +174,7 @@ public final class AdminCommand implements TabExecutor {
             allowed.breakModBlocks())));
         var status = new StatusPage.Status(plugin.getDescription().getVersion(), alerts, plugin.nms() != null,
             plugin.engine() == null ? null : plugin.engine().marker().describe(), parts, mods, groups,
-            new StatusPage.Whitelist(plugin.modWhitelist().mode(), rules));
+            new StatusPage.Whitelist(plugin.modWhitelist().mode(), rules, plugin.modWhitelist().abilityMods()));
         StatusPage.render(status).send(s, plugin.getLogger());
     }
 
