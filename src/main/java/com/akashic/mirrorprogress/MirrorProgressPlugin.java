@@ -4,6 +4,7 @@ import com.akashic.mirrorprogress.command.AdminCommand;
 import com.akashic.mirrorprogress.command.ReadOnlyView;
 import com.akashic.mirrorprogress.config.Messages;
 import com.akashic.mirrorprogress.config.Settings;
+import com.akashic.mirrorprogress.config.YamlDefaults;
 import com.akashic.mirrorprogress.group.WorldGroup;
 import com.akashic.mirrorprogress.guard.ModWhitelistGuard;
 import com.akashic.mirrorprogress.listener.PlayerListener;
@@ -16,11 +17,15 @@ import com.akashic.mirrorprogress.state.LiveMarker;
 import com.akashic.mirrorprogress.state.PlayerStateIO;
 import com.akashic.mirrorprogress.swap.SwapEngine;
 import com.akashic.mirrorprogress.swap.SwapJournal;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.logging.Level;
 import org.bukkit.Bukkit;
 import org.bukkit.command.PluginCommand;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
@@ -50,6 +55,7 @@ public final class MirrorProgressPlugin extends JavaPlugin {
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        updateYamlDefaults();
         messages = new Messages(this);
         settings = loadSettings();
 
@@ -113,6 +119,7 @@ public final class MirrorProgressPlugin extends JavaPlugin {
 
     /** @return null if it worked, otherwise what is wrong (the old configuration stays in use) */
     public String reload() {
+        updateYamlDefaults();
         reloadConfig();
         Settings fresh;
         try {
@@ -149,6 +156,40 @@ public final class MirrorProgressPlugin extends JavaPlugin {
         }
         logSummary();
         return null;
+    }
+
+    private void updateYamlDefaults() {
+        try {
+            reportDefaults("config.yml", YamlDefaults.update(this, "config.yml",
+                Set.of("grupos", "bloqueios", "grupo-padrao", "grupo-inicial"), yaml -> {
+                    yaml.options().pathSeparator('.');
+                    try {
+                        new Settings(yaml);
+                    } finally {
+                        yaml.options().pathSeparator('\0');
+                    }
+                }));
+        } catch (IOException | InvalidConfigurationException | IllegalArgumentException e) {
+            getLogger().warning("Não foi possível atualizar os padrões de config.yml: " + e.getMessage());
+        }
+        if (Files.exists(getDataFolder().toPath().resolve("mensagens.yml"))) {
+            try {
+                reportDefaults("mensagens.yml", YamlDefaults.update(this, "mensagens.yml", Set.of(), yaml -> { }));
+            } catch (IOException | InvalidConfigurationException | IllegalArgumentException e) {
+                getLogger().warning("Não foi possível atualizar os padrões de mensagens.yml: " + e.getMessage());
+            }
+        }
+    }
+
+    /** Tells the operator which bundled options reached one of their files, or why they did not. */
+    public void reportDefaults(String file, YamlDefaults.Update update) {
+        if (update.written()) {
+            getLogger().info(file + ": opções novas adicionadas com a explicação de cada uma (" + String.join(", ",
+                update.added()) + "). A versão anterior ficou em " + file + ".pre-atualizacao.");
+        } else if (update.skipped()) {
+            getLogger().warning(file + ": opções novas disponíveis (" + String.join(", ", update.added()) + "). O"
+                + " arquivo ficou como está para não perder comentários; até lá valem os padrões do plugin.");
+        }
     }
 
     private Settings loadSettings() {

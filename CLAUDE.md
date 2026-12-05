@@ -61,6 +61,15 @@ HoshiekyBlock (`hoshieky_ilhas` world = group `skyblock`).
   `SwapEngine#backupLive` (every `backup-do-progresso-atual-minutos`, at most one player per tick, and on quit) →
   `ProfileStore#backupLive`, which writes only to `backups/` (suffix `-atual`) and skips a snapshot whose items, XP,
   bed, mods and effect kinds equal the newest backup (effect timers and exhaustion change every tick).
+* **YAML files are never re-serialized when it can be avoided**: Bukkit 1.7.10's `saveToString` keeps only the
+  leading comment block. `config/YamlText` edits the operator's text in place (SnakeYAML node marks; refuses flow
+  parents and surrogate characters, whose positions SnakeYAML versions count differently). `YamlDefaults` copies each
+  missing option with its comment lines from the bundled file; `/mp liberar` appends one list item. Every edit is
+  re-parsed and must equal the semantic result (`samePolicy` / the Bukkit-level merge) or it is not written.
+* `/mp` screens (`command/chat`): pixel layout for the default 320px chat. `ChatFont` holds the widths measured from
+  the 1.7.10 client's `ascii.png`/`glyph_sizes.bin` (bold +1px, a colour code ends bold). Tooltips/clicks go through
+  `player.spigot().sendMessage(BaseComponent...)` with a plain-text fallback. `StatusPageTest` dumps the pages to
+  `build/chat-preview/` for a rendered preview.
 * `grupo-inicial`: players with no marker (first login after install) are assumed to carry that group's items.
 
 ## Build and test

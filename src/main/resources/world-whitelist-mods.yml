@@ -4,7 +4,8 @@
 # Mundos sem grupo ficam livres. Use "*" para listar todos os mundos.
 # Minecraft é sempre permitido. Use os modids do Forge para liberar outros mods.
 # Use /mp item com a ferramenta ou a magia na mão para copiar seu ID exato.
-# OPs podem usar /mp liberar item, /mp liberar magia ou /mp liberar receita <ID Forge do resultado>.
+# /mp liberar item, /mp liberar magia ou /mp liberar receita <ID Forge do resultado> adiciona a exceção aqui,
+# no grupo do mundo onde você está, sem apagar os comentários. Depois de editar à mão: /mp recarregar.
 #
 # Exemplo:
 # grupos:
@@ -19,4 +20,12 @@
 #     receitas-das-ferramentas:
 #       - ferramenta: "allthemodiumlegacy:processing_hammer"
 #         resultados: ["allthemodiumlegacy:stripped_ancient_log"]
+
+# false (leve): bloqueia as ações no mundo: usar, colocar, quebrar, atacar, atirar, consumir, baldes e dispensers.
+# true (absoluta): também filtra inventário, coleta, receitas, entidades, comandos e canais Forge dos mods.
+restricao-absoluta: false
+
+# Avisar o jogador quando uma ação for bloqueada. A mesma tentativa repetida logo em seguida não repete o aviso.
+avisos-de-bloqueio: true
+
 grupos: {}
