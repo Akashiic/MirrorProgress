@@ -28,7 +28,8 @@ import org.yaml.snakeyaml.nodes.SequenceNode;
 import org.yaml.snakeyaml.nodes.Tag;
 
 /** Mod allowlists for named groups of worlds, independently of the progress groups. */
-public record ModWhitelist(GroupResolver groups, Map<String, Allowances> allowedByGroup) {
+public record ModWhitelist(GroupResolver groups, Map<String, Allowances> allowedByGroup, boolean absolute,
+                           boolean blockNotices) {
 
     public record Allowances(Set<String> mods, Set<String> tools, Set<String> spells, Map<String, Set<String>> recipes) {
     }
@@ -38,6 +39,8 @@ public record ModWhitelist(GroupResolver groups, Map<String, Allowances> allowed
     private static final String TOOLS = "ferramentas-permitidas";
     private static final String SPELLS = "magias-permitidas";
     private static final String RECIPES = "receitas-das-ferramentas";
+    private static final String ABSOLUTE = "restricao-absoluta";
+    private static final String NOTICES = "avisos-de-bloqueio";
 
     public static final String FILE_NAME = "world-whitelist-mods.yml";
     public static final String LEGACY_FILE_NAME = "mods-por-mundo.yml";
@@ -50,7 +53,7 @@ public record ModWhitelist(GroupResolver groups, Map<String, Allowances> allowed
         "arsmagica2:spellStaffNovice", "arsmagica2:spellStaffJourneyman", "arsmagica2:spellStaffMaster",
         "arsmagica2:magitechStaff");
     private static final Set<String> GROUP_KEYS = Set.of("nome", "mundos", "mods-permitidos", TOOLS, SPELLS, RECIPES);
-    private static final Set<String> FILE_KEYS = Set.of("grupos", "canais-de-acoes");
+    private static final Set<String> FILE_KEYS = Set.of("grupos", "canais-de-acoes", ABSOLUTE, NOTICES);
 
     public static YamlConfiguration readYaml(String content) throws InvalidConfigurationException {
         // Bukkit's SnakeYAML accepts duplicate keys and silently discards the earlier rule.
@@ -110,7 +113,7 @@ public record ModWhitelist(GroupResolver groups, Map<String, Allowances> allowed
     public static ModWhitelist emergencyVanillaOnly() {
         var fallback = new WorldGroup("contingencia", "Contingência", List.of("*"));
         return new ModWhitelist(new GroupResolver(List.of(fallback)),
-            Map.of(fallback.id(), new Allowances(Set.of("minecraft"), Set.of(), Set.of(), Map.of())));
+            Map.of(fallback.id(), new Allowances(Set.of("minecraft"), Set.of(), Set.of(), Map.of())), true, true);
     }
 
     public static ModWhitelist read(ConfigurationSection yaml) {
@@ -156,12 +159,21 @@ public record ModWhitelist(GroupResolver groups, Map<String, Allowances> allowed
         if (yaml.contains("canais-de-acoes") && !yaml.isConfigurationSection("canais-de-acoes")) {
             throw new IllegalArgumentException("'canais-de-acoes' era um mapa de canais na versão 1.2.0");
         }
-        return new ModWhitelist(new GroupResolver(groups), Collections.unmodifiableMap(allowedByGroup));
+        return new ModWhitelist(new GroupResolver(groups), Collections.unmodifiableMap(allowedByGroup),
+            readFlag(yaml, ABSOLUTE, false), readFlag(yaml, NOTICES, true));
+    }
+
+    private static boolean readFlag(ConfigurationSection yaml, String key, boolean fallback) {
+        if (yaml.get(key, fallback) instanceof Boolean value) {
+            return value;
+        }
+        throw new IllegalArgumentException("'" + key + "' precisa ser true ou false");
     }
 
     public boolean samePolicy(ModWhitelist other) {
         // Group order breaks ties among world patterns.
-        return List.copyOf(groups.groups()).equals(List.copyOf(other.groups.groups()))
+        return absolute == other.absolute && blockNotices == other.blockNotices
+            && List.copyOf(groups.groups()).equals(List.copyOf(other.groups.groups()))
             && allowedByGroup.equals(other.allowedByGroup);
     }
 

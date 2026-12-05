@@ -2,6 +2,7 @@ package com.akashic.mirrorprogress.guard;
 
 import com.akashic.mirrorprogress.MirrorProgressPlugin;
 import com.akashic.mirrorprogress.config.ModWhitelist;
+import com.akashic.mirrorprogress.config.YamlDefaults;
 import com.akashic.mirrorprogress.group.WorldGroup;
 import com.akashic.mirrorprogress.nms.ArsMagicaSpells;
 import com.akashic.mirrorprogress.util.AtomicFiles;
@@ -40,7 +41,10 @@ import org.bukkit.event.block.BlockDispenseEvent;
 import org.bukkit.event.block.BlockMultiPlaceEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityShootBowEvent;
+import org.bukkit.event.entity.ExplosionPrimeEvent;
+import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.inventory.CraftItemEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -63,7 +67,7 @@ public final class ModWhitelistGuard implements Listener {
 
     private static final String BYPASS = "mirrorprogress.mods.ignorar";
     static final String UNKNOWN = "?";
-    private static final long NOTICE_INTERVAL = TimeUnit.SECONDS.toNanos(2);
+    private static final long NOTICE_QUIET_PERIOD = TimeUnit.SECONDS.toNanos(5);
 
     record Rule(ModWhitelist.Allowances allowed, RegistryIds.Namespaces registry, boolean hasArsSpells) {
         @SuppressWarnings("deprecation") // 1.7.10 modded item IDs are not modern Bukkit namespaced keys.
@@ -120,7 +124,7 @@ public final class ModWhitelistGuard implements Listener {
     }
 
     private final MirrorProgressPlugin plugin;
-    private final Map<UUID, Long> lastNotice = new HashMap<>();
+    private final Map<UUID, Long> lastDeniedAction = new HashMap<>();
     private Policy policy;
     private ForgeAbilityHooks abilities;
     private BukkitTask channelWatch;
@@ -159,7 +163,7 @@ public final class ModWhitelistGuard implements Listener {
             abilities.close();
             abilities = null;
         }
-        lastNotice.clear();
+        lastDeniedAction.clear();
     }
 
     /** A failed reload leaves the entire last working policy active. */
@@ -236,11 +240,11 @@ public final class ModWhitelistGuard implements Listener {
                 AtomicFiles.write(file, migrated.saveToString().getBytes(StandardCharsets.UTF_8));
                 plugin.getLogger().info("Whitelist migrada de " + ModWhitelist.LEGACY_FILE_NAME + " para "
                     + ModWhitelist.FILE_NAME + ".");
-                return migrated;
+            } else {
+                plugin.saveResource(ModWhitelist.FILE_NAME, false);
             }
-            plugin.saveResource(ModWhitelist.FILE_NAME, false);
         }
-        return readYaml(file);
+        return YamlDefaults.update(plugin, ModWhitelist.FILE_NAME, Set.of("grupos"), ModWhitelist::read);
     }
 
     private static YamlConfiguration readYaml(Path file) throws IOException, InvalidConfigurationException {
@@ -294,6 +298,10 @@ public final class ModWhitelistGuard implements Listener {
 
     public String startupError() {
         return startupError;
+    }
+
+    public String mode() {
+        return policy == null ? "sem grupos" : policy.config().absolute() ? "absoluta" : "leve";
     }
 
     public void forEachGroup(BiConsumer<WorldGroup, ModWhitelist.Allowances> consumer) {
@@ -420,13 +428,17 @@ public final class ModWhitelistGuard implements Listener {
         return policy != null;
     }
 
-    boolean denyAbility(Player player, String mod) {
-        Rule rule = rule(player);
-        if (rule == null || rule.allowed().mods().contains(mod)) {
-            return false;
-        }
-        inform(player, mod, UNKNOWN.equals(mod) ? "mods-por-mundo.acao-desconhecida" : "mods-por-mundo.habilidade");
-        return true;
+    boolean hasAbsoluteRules() {
+        return policy != null && policy.config().absolute();
+    }
+
+    private Rule absoluteRule(Player player) {
+        return hasAbsoluteRules() ? rule(player) : null;
+    }
+
+    boolean denyForgePacket(Player player, String mod) {
+        Rule rule = absoluteRule(player);
+        return rule != null && !rule.allowed().mods().contains(mod);
     }
 
     boolean denyArsSpell(Player player, Predicate<Set<String>> allowsCast) {
@@ -439,10 +451,6 @@ public final class ModWhitelistGuard implements Listener {
         }
         inform(player, "arsmagica2", "mods-por-mundo.habilidade");
         return true;
-    }
-
-    boolean denyAbility(Player player, Collection<String> owners) {
-        return denyAbility(player, player.getWorld(), owners);
     }
 
     boolean denyAbility(Player player, World world, Collection<String> owners) {
@@ -474,16 +482,15 @@ public final class ModWhitelistGuard implements Listener {
     }
 
     private void inform(Player player, String mod, String key) {
-        if (!player.isOnline()) {
+        if (policy == null || !policy.config().blockNotices() || !player.isOnline()) {
             return;
         }
         UUID id = player.getUniqueId();
         long now = System.nanoTime();
-        Long last = lastNotice.get(id);
-        if (last != null && now - last < NOTICE_INTERVAL) {
+        Long last = lastDeniedAction.put(id, now);
+        if (last != null && now - last < NOTICE_QUIET_PERIOD) {
             return;
         }
-        lastNotice.put(id, now);
         boolean actionBar = plugin.settings() != null && plugin.settings().notifyInActionBar;
         try {
             plugin.messages().notify(player, actionBar, key, "mod", mod);
@@ -499,12 +506,14 @@ public final class ModWhitelistGuard implements Listener {
     public void onInteract(PlayerInteractEvent event) {
         Player player = event.getPlayer();
         Rule rule = rule(player);
-        if (rule == null) {
+        boolean physical = event.getAction() == Action.PHYSICAL;
+        if (rule == null || (physical && !hasAbsoluteRules())) {
             return;
         }
         String mod = rule.block(event.getClickedBlock());
-        if (mod == null && event.getAction() != Action.PHYSICAL) {
-            mod = deniedItem(rule, event.getItem());
+        if (mod == null && !physical) {
+            ItemStack used = event.getItem();
+            mod = deniedItem(rule, used == null ? player.getItemInHand() : used);
         }
         if (mod != null) {
             // Some air interactions already deny the block half of the event. Explicitly deny both halves.
@@ -513,7 +522,7 @@ public final class ModWhitelistGuard implements Listener {
             event.setCancelled(true);
             event.setUseInteractedBlock(Event.Result.DENY);
             event.setUseItemInHand(Event.Result.DENY);
-            if (!alreadyDenied) {
+            if (!alreadyDenied && !physical) {
                 inform(player, mod);
             }
         }
@@ -572,8 +581,8 @@ public final class ModWhitelistGuard implements Listener {
                 denyEntityAction(player, world, event, target, deniedItem(rule, player.getItemInHand()));
             }
         } else if (event.getDamager() instanceof Projectile projectile && projectile.getShooter() instanceof Player player) {
-            if (rule(player, world) != null && abilities != null
-                && (abilities.denyEntity(player, world, projectile) || abilities.denyEntity(player, world, target))) {
+            if (abilities != null && rule(player, world) != null && (abilities.denyEntity(player, world, projectile)
+                || (hasAbsoluteRules() && abilities.denyEntity(player, world, target)))) {
                 event.setCancelled(true);
             }
         }
@@ -582,16 +591,42 @@ public final class ModWhitelistGuard implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onProjectile(ProjectileLaunchEvent event) {
         Projectile projectile = event.getEntity();
-        World world = projectile.getWorld();
-        if (projectile.getShooter() instanceof Player player && rule(player, world) != null) {
-            denyEntityAction(player, world, event, projectile, null);
+        if (denyProjectile(projectile, projectile.getWorld())) {
+            event.setCancelled(true);
         }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onProjectileHit(ProjectileHitEvent event) {
+        Projectile projectile = event.getEntity();
+        if (denyProjectile(projectile, projectile.getWorld())) {
+            projectile.remove();
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onExplosionPrime(ExplosionPrimeEvent event) {
+        if (event.getEntity() instanceof Projectile projectile && denyProjectile(projectile, projectile.getWorld())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onProjectileExplode(EntityExplodeEvent event) {
+        if (event.getEntity() instanceof Projectile projectile && denyProjectile(projectile, event.getLocation().getWorld())) {
+            event.setCancelled(true);
+        }
+    }
+
+    private boolean denyProjectile(Projectile projectile, World world) {
+        return abilities != null && projectile.getShooter() instanceof Player player && rule(player, world) != null
+            && abilities.denyEntity(player, world, projectile);
     }
 
     private void denyEntityAction(Player player, World world, Cancellable event, Entity entity, String itemMod) {
         if (itemMod != null) {
             deny(player, event, itemMod);
-        } else if (abilities != null && abilities.denyEntity(player, world, entity)) {
+        } else if (hasAbsoluteRules() && abilities != null && abilities.denyEntity(player, world, entity)) {
             event.setCancelled(true);
         }
     }
@@ -610,7 +645,10 @@ public final class ModWhitelistGuard implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPickup(PlayerPickupItemEvent event) {
-        checkItem(event.getPlayer(), event, event.getItem().getItemStack());
+        Rule rule = absoluteRule(event.getPlayer());
+        if (rule != null && deniedItem(rule, event.getItem().getItemStack()) != null) {
+            event.setCancelled(true);
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -642,7 +680,7 @@ public final class ModWhitelistGuard implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onCraft(CraftItemEvent event) {
         if (event.getWhoClicked() instanceof Player player) {
-            Rule rule = rule(player);
+            Rule rule = absoluteRule(player);
             if (rule == null) {
                 return;
             }
@@ -668,7 +706,7 @@ public final class ModWhitelistGuard implements Listener {
         if (event instanceof CraftItemEvent || !(event.getWhoClicked() instanceof Player player)) {
             return;
         }
-        Rule rule = rule(player);
+        Rule rule = absoluteRule(player);
         if (rule == null || (event.getSlotType() != InventoryType.SlotType.RESULT && canArrangeRecipe(rule, event.getView()))) {
             return;
         }
@@ -683,13 +721,15 @@ public final class ModWhitelistGuard implements Listener {
                 hotbar >= 0 && hotbar < 9 ? deniedItem(rule, player.getInventory().getItem(hotbar)) : null);
             case NOTHING, DROP_ALL_CURSOR, DROP_ONE_CURSOR, DROP_ALL_SLOT, DROP_ONE_SLOT -> null;
         };
-        deny(player, event, mod);
+        if (mod != null) {
+            event.setCancelled(true);
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onInventoryDrag(InventoryDragEvent event) {
         if (event.getWhoClicked() instanceof Player player) {
-            Rule rule = rule(player);
+            Rule rule = absoluteRule(player);
             if (rule != null && (!canArrangeRecipe(rule, event.getView()) || event.getRawSlots().contains(0))) {
                 String mod = deniedItem(rule, event.getOldCursor());
                 if (mod == null) {
@@ -700,7 +740,9 @@ public final class ModWhitelistGuard implements Listener {
                         }
                     }
                 }
-                deny(player, event, mod);
+                if (mod != null) {
+                    event.setCancelled(true);
+                }
             }
         }
     }
@@ -716,7 +758,7 @@ public final class ModWhitelistGuard implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDispense(BlockDispenseEvent event) {
-        if (policy != null) {
+        if (hasAbsoluteRules()) {
             Rule rule = policy.ruleFor(event.getBlock().getWorld().getName());
             if (rule != null && (rule.itemMod(event.getItem()) != null || rule.block(event.getBlock()) != null)) {
                 event.setCancelled(true);
@@ -726,7 +768,7 @@ public final class ModWhitelistGuard implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        lastNotice.remove(event.getPlayer().getUniqueId());
+        lastDeniedAction.remove(event.getPlayer().getUniqueId());
     }
 
     private void checkItem(Player player, Cancellable event, ItemStack item) {

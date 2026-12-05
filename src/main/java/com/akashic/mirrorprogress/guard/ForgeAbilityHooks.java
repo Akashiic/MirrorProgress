@@ -90,8 +90,8 @@ final class ForgeAbilityHooks {
             Class<?> event = load("net.minecraftforge.event.CommandEvent");
             Field command = event.getField("command");
             Field sender = event.getField("sender");
-            registerEvent(event, action -> player(sender.get(action)) instanceof Player player
-                && guard.denyAbility(player, owners.command(command.get(action))));
+            registerEvent(event, action -> guard.hasAbsoluteRules() && player(sender.get(action)) instanceof Player player
+                && guard.denyAbility(player, player.getWorld(), owners.command(command.get(action))));
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             logger.log(Level.WARNING, "Não foi possível conectar os comandos Forge à whitelist.", e);
         }
@@ -133,7 +133,8 @@ final class ForgeAbilityHooks {
     }
 
     void refreshChannels() {
-        if (!guard.hasRules()) {
+        if (!guard.hasAbsoluteRules()) {
+            channelCount = -1; // Refresh immediately if the absolute mode is enabled again.
             return;
         }
         try {
@@ -166,12 +167,12 @@ final class ForgeAbilityHooks {
         String owner = owners.modId(channel.attr(channelOwner).get());
         if (owner == null || !ForgeModOwners.SYSTEM_MODS.contains(owner)) {
             register(channel.pipeline(), "fml:outbound", "mirrorprogress:whitelist", packet -> {
-                if (!proxyPacket.isInstance(packet)) {
+                if (!guard.hasAbsoluteRules() || !proxyPacket.isInstance(packet)) {
                     return false;
                 }
                 Object handler = packetHandler.invoke(packet);
                 if (!playHandler.isInstance(handler) || !(player(connectedPlayer.get(handler)) instanceof Player player)
-                    || !guard.denyAbility(player, owner == null ? ModWhitelistGuard.UNKNOWN : owner)) {
+                    || !guard.denyForgePacket(player, owner == null ? ModWhitelistGuard.UNKNOWN : owner)) {
                     return false;
                 }
                 ((ByteBuf) packetPayload.invoke(packet)).release();
