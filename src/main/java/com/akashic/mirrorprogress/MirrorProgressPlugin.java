@@ -160,23 +160,35 @@ public final class MirrorProgressPlugin extends JavaPlugin {
 
     private void updateYamlDefaults() {
         try {
-            YamlDefaults.update(this, "config.yml", Set.of("grupos", "bloqueios", "grupo-padrao", "grupo-inicial"), yaml -> {
-                yaml.options().pathSeparator('.');
-                try {
-                    new Settings(yaml);
-                } finally {
-                    yaml.options().pathSeparator('\0');
-                }
-            });
+            reportDefaults("config.yml", YamlDefaults.update(this, "config.yml",
+                Set.of("grupos", "bloqueios", "grupo-padrao", "grupo-inicial"), yaml -> {
+                    yaml.options().pathSeparator('.');
+                    try {
+                        new Settings(yaml);
+                    } finally {
+                        yaml.options().pathSeparator('\0');
+                    }
+                }));
         } catch (IOException | InvalidConfigurationException | IllegalArgumentException e) {
             getLogger().warning("Não foi possível atualizar os padrões de config.yml: " + e.getMessage());
         }
         if (Files.exists(getDataFolder().toPath().resolve("mensagens.yml"))) {
             try {
-                YamlDefaults.update(this, "mensagens.yml", Set.of(), yaml -> { });
+                reportDefaults("mensagens.yml", YamlDefaults.update(this, "mensagens.yml", Set.of(), yaml -> { }));
             } catch (IOException | InvalidConfigurationException | IllegalArgumentException e) {
                 getLogger().warning("Não foi possível atualizar os padrões de mensagens.yml: " + e.getMessage());
             }
+        }
+    }
+
+    /** Tells the operator which bundled options reached one of their files, or why they did not. */
+    public void reportDefaults(String file, YamlDefaults.Update update) {
+        if (update.written()) {
+            getLogger().info(file + ": opções novas adicionadas com a explicação de cada uma (" + String.join(", ",
+                update.added()) + "). A versão anterior ficou em " + file + ".pre-atualizacao.");
+        } else if (update.skipped()) {
+            getLogger().warning(file + ": opções novas disponíveis (" + String.join(", ", update.added()) + "). O"
+                + " arquivo ficou como está para não perder comentários; até lá valem os padrões do plugin.");
         }
     }
 

@@ -15,7 +15,6 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -124,7 +123,11 @@ public final class ModWhitelistGuard implements Listener {
     }
 
     private final MirrorProgressPlugin plugin;
-    private final Map<UUID, Long> lastDeniedAction = new HashMap<>();
+    /** The last notice each player got, so holding the same blocked action does not repeat it. */
+    private record Notice(String text, long at) {
+    }
+
+    private final Map<UUID, Notice> lastNotice = new HashMap<>();
     private Policy policy;
     private ForgeAbilityHooks abilities;
     private BukkitTask channelWatch;
@@ -163,7 +166,7 @@ public final class ModWhitelistGuard implements Listener {
             abilities.close();
             abilities = null;
         }
-        lastDeniedAction.clear();
+        lastNotice.clear();
     }
 
     /** A failed reload leaves the entire last working policy active. */
@@ -244,7 +247,18 @@ public final class ModWhitelistGuard implements Listener {
                 plugin.saveResource(ModWhitelist.FILE_NAME, false);
             }
         }
-        return YamlDefaults.update(plugin, ModWhitelist.FILE_NAME, Set.of("grupos"), ModWhitelist::read);
+        YamlDefaults.Update update = YamlDefaults.update(plugin, ModWhitelist.FILE_NAME, Set.of("grupos"),
+            ModWhitelist::read);
+        plugin.reportDefaults(ModWhitelist.FILE_NAME, update);
+        if (update.added().contains(ModWhitelist.ABSOLUTE) && update.config().isConfigurationSection("grupos")
+            && !update.config().getConfigurationSection("grupos").getKeys(false).isEmpty()) {
+            // Up to 1.4 every whitelist filtered inventories, recipes, commands and Forge channels as well.
+            plugin.getLogger().warning(ModWhitelist.FILE_NAME + ": '" + ModWhitelist.ABSOLUTE + "' não existia e vale"
+                + " false (modo leve, o padrão desde a 1.5). Até a 1.4 a whitelist também filtrava inventário, coleta,"
+                + " receitas, comandos e canais Forge: para manter isso, use " + ModWhitelist.ABSOLUTE
+                + ": true e /mp recarregar.");
+        }
+        return update.config();
     }
 
     private static YamlConfiguration readYaml(Path file) throws IOException, InvalidConfigurationException {
@@ -366,7 +380,17 @@ public final class ModWhitelistGuard implements Listener {
             if (!disk.appendGrant(yaml, group, kind, entry, result)) {
                 return new GrantResult(group, entry, false);
             }
-            String serialized = yaml.saveToString();
+            ModWhitelist expected = ModWhitelist.read(ModWhitelist.readYaml(yaml.saveToString()));
+            String serialized = disk.appendGrantText(original, group, kind, entry, result)
+                .filter(text -> sameAs(text, expected)).orElse(null);
+            if (serialized == null) {
+                // The layout is not one that can be edited in place: keep a copy with the operator's comments.
+                serialized = yaml.saveToString();
+                AtomicFiles.write(file.resolveSibling(ModWhitelist.FILE_NAME + ".pre-edicao"),
+                    original.getBytes(StandardCharsets.UTF_8));
+                plugin.getLogger().warning(ModWhitelist.FILE_NAME + " foi regravado sem os comentários (formato não"
+                    + " editável no lugar). A versão anterior está em " + ModWhitelist.FILE_NAME + ".pre-edicao.");
+            }
             edited = ModWhitelist.read(ModWhitelist.readYaml(serialized));
             updated = serialized.getBytes(StandardCharsets.UTF_8);
             if (!original.equals(Files.readString(file, StandardCharsets.UTF_8))) {
@@ -383,6 +407,14 @@ public final class ModWhitelistGuard implements Listener {
             plugin.getLogger().log(Level.WARNING, "Whitelist aplicada. Falha ao atualizar a última cópia válida.", e);
         }
         return new GrantResult(group, entry, true);
+    }
+
+    private static boolean sameAs(String text, ModWhitelist expected) {
+        try {
+            return ModWhitelist.read(ModWhitelist.readYaml(text)).samePolicy(expected);
+        } catch (InvalidConfigurationException | IllegalArgumentException e) {
+            return false;
+        }
     }
 
     @SuppressWarnings("deprecation")
@@ -487,8 +519,10 @@ public final class ModWhitelistGuard implements Listener {
         }
         UUID id = player.getUniqueId();
         long now = System.nanoTime();
-        Long last = lastDeniedAction.put(id, now);
-        if (last != null && now - last < NOTICE_QUIET_PERIOD) {
+        String text = key + '\0' + mod;
+        Notice last = lastNotice.put(id, new Notice(text, now));
+        // Each repetition restarts the quiet period; a different mod or kind of block is told at once.
+        if (last != null && last.text().equals(text) && now - last.at() < NOTICE_QUIET_PERIOD) {
             return;
         }
         boolean actionBar = plugin.settings() != null && plugin.settings().notifyInActionBar;
@@ -758,9 +792,10 @@ public final class ModWhitelistGuard implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDispense(BlockDispenseEvent event) {
-        if (hasAbsoluteRules()) {
+        // A dispenser places fluids, spawns entities and fires projectiles: world actions in both modes.
+        if (policy != null) {
             Rule rule = policy.ruleFor(event.getBlock().getWorld().getName());
-            if (rule != null && (rule.itemMod(event.getItem()) != null || rule.block(event.getBlock()) != null)) {
+            if (rule != null && (deniedItem(rule, event.getItem()) != null || rule.block(event.getBlock()) != null)) {
                 event.setCancelled(true);
             }
         }
@@ -768,7 +803,7 @@ public final class ModWhitelistGuard implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        lastDeniedAction.remove(event.getPlayer().getUniqueId());
+        lastNotice.remove(event.getPlayer().getUniqueId());
     }
 
     private void checkItem(Player player, Cancellable event, ItemStack item) {

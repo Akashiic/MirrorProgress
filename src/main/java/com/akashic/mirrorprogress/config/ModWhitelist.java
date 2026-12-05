@@ -13,6 +13,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.bukkit.configuration.ConfigurationSection;
@@ -39,7 +40,7 @@ public record ModWhitelist(GroupResolver groups, Map<String, Allowances> allowed
     private static final String TOOLS = "ferramentas-permitidas";
     private static final String SPELLS = "magias-permitidas";
     private static final String RECIPES = "receitas-das-ferramentas";
-    private static final String ABSOLUTE = "restricao-absoluta";
+    public static final String ABSOLUTE = "restricao-absoluta";
     private static final String NOTICES = "avisos-de-bloqueio";
 
     public static final String FILE_NAME = "world-whitelist-mods.yml";
@@ -186,6 +187,46 @@ public record ModWhitelist(GroupResolver groups, Map<String, Allowances> allowed
             case SPELL -> appendItem(group, SPELLS, allowed.spells(), item);
             case RECIPE -> appendRecipe(group, allowed, item, result);
         };
+    }
+
+    /**
+     * The same grant as {@link #appendGrant}, written into the operator's own text so that every comment and the
+     * layout of the file survive. Empty when the layout is not one that can be edited in place; the caller then
+     * falls back to {@link #appendGrant} and checks either result with {@link #samePolicy}.
+     */
+    public Optional<String> appendGrantText(String text, WorldGroup target, GrantKind kind, String item, String result) {
+        var allowed = allowedByGroup.get(target.id());
+        Optional<String> edited = Optional.of(text);
+        if (kind == GrantKind.SPELL) {
+            edited = appendTextItem(edited.get(), target, SPELLS, item);
+        } else if (!allowed.tools().contains(item)) {
+            edited = appendTextItem(edited.get(), target, TOOLS, item);
+        }
+        if (kind != GrantKind.RECIPE || edited.isEmpty()) {
+            return edited;
+        }
+        Optional<YamlText> doc = YamlText.parse(edited.get());
+        MappingNode group = doc.map(yaml -> yaml.mapping(List.of("grupos", target.id()))).orElse(null);
+        if (group == null) {
+            return Optional.empty();
+        }
+        if (YamlText.value(group, RECIPES) instanceof SequenceNode recipes) {
+            for (Node entry : recipes.getValue()) {
+                if (entry instanceof MappingNode recipe && item.equals(YamlText.scalar(YamlText.value(recipe, "ferramenta")))) {
+                    return doc.get().appendToList(recipe, "resultados", YamlText.quote(result),
+                        List.of(YamlText.quote(result)));
+                }
+            }
+        }
+        String tool = "ferramenta: " + YamlText.quote(item);
+        String results = "resultados: [" + YamlText.quote(result) + "]";
+        return doc.get().appendToList(group, RECIPES, "{" + tool + ", " + results + "}", List.of(tool, results));
+    }
+
+    private static Optional<String> appendTextItem(String text, WorldGroup target, String key, String item) {
+        return YamlText.parse(text)
+            .flatMap(doc -> Optional.ofNullable(doc.mapping(List.of("grupos", target.id())))
+                .flatMap(group -> doc.appendToList(group, key, YamlText.quote(item), List.of(YamlText.quote(item)))));
     }
 
     private static boolean appendItem(ConfigurationSection group, String key, Set<String> items, String item) {

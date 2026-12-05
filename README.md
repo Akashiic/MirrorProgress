@@ -158,17 +158,22 @@ Se a leitura do registro Forge falhar na inicialização, as ações que exigem 
 bloqueadas nos mundos da política em vigor.
 
 O MirrorProgress adiciona opções ausentes a `config.yml`, `mensagens.yml` e `world-whitelist-mods.yml` na
-inicialização e ao executar `/mp recarregar`. Valores personalizados, grupos, listas e mapas de bloqueios são
-preservados. Uma cópia `*.pre-atualizacao` guarda o arquivo anterior quando a configuração precisa ser gravada.
+inicialização e ao executar `/mp recarregar`. Cada opção nova entra ao lado das suas vizinhas, com o comentário que
+a explica no arquivo do plugin; valores personalizados, grupos, listas, mapas de bloqueios e **todos os comentários**
+são preservados. Uma cópia `*.pre-atualizacao` guarda o arquivo anterior. Se o arquivo usa um formato que não dá para
+editar no lugar (YAML em linha, como `{a: 1}`), ele fica como está, o console lista as opções novas e valem os
+padrões do plugin.
+Quem atualiza de uma versão antiga recebe `restricao-absoluta: false` (o padrão desde a 1.5) e um aviso no console:
+até a 1.4, a whitelist também filtrava inventário, receitas, comandos e canais Forge (use `true` para manter isso).
 Desde a versão 1.1.0, `mods-por-mundo.yml` pode ser migrado se `world-whitelist-mods.yml` nunca tiver sido criado.
 
 | `restricao-absoluta` | Comportamento nos mundos da whitelist |
 |---|---|
-| `false` (padrão) | Restringe uso de itens e blocos, colocação, quebra, ataques com itens bloqueados, disparos e conjurações identificados. Inventário, coleta, bancada, dispensadores, comandos e canais Forge seguem o comportamento do servidor e dos mods. |
-| `true` | Aplica também a restrição por dono em entidades-alvo, coleta, inventário, receitas, dispensadores, comandos e canais Forge. |
+| `false` (padrão) | Restringe uso de itens e blocos, colocação, quebra, ataques com itens bloqueados, disparos, conjurações identificadas, baldes e dispensers (que colocariam fluidos, entidades e projéteis de mods no mundo). Inventário, coleta, bancada, comandos e canais Forge seguem o comportamento do servidor e dos mods. |
+| `true` | Aplica também a restrição por dono em entidades-alvo, coleta, inventário, receitas, comandos e canais Forge. |
 
-`avisos-de-bloqueio: false` desativa os avisos da whitelist. Com os avisos ativos, uma nova mensagem só pode
-aparecer depois de cinco segundos sem outra tentativa de ação bloqueada. Operações comuns de inventário,
+`avisos-de-bloqueio: false` desativa os avisos da whitelist. Com os avisos ativos, repetir a mesma ação bloqueada
+não repete o aviso até passarem cinco segundos sem tentar; um bloqueio de outro mod é avisado na hora. Operações comuns de inventário,
 coleta automática e pacotes barrados pelo modo absoluto são silenciosos. `avisos.onde` continua escolhendo
 entre actionbar e chat. A permissão `mirrorprogress.mods.ignorar` funciona nos dois modos e vem desativada
 por padrão, inclusive para OPs. Os bloqueios de armazenamento compartilhado em `config.yml` continuam a valer.
@@ -186,11 +191,14 @@ por padrão, inclusive para OPs. Os bloqueios de armazenamento compartilhado em 
   Processamento. A ferramenta precisa estar em `ferramentas-permitidas` e na receita da bancada. A liberação
   permite os ingredientes exigidos por essa receita e a retirada do resultado da bancada.
 
-OPs podem editar a whitelist em jogo com `/mp liberar`. Segure o item no mundo cujo grupo deseja alterar.
-O comando salva no `world-whitelist-mods.yml` e aplica a alteração na hora a todos os mundos do grupo.
+Quem tem a permissão `mirrorprogress.liberar` (OP por padrão) edita a whitelist em jogo com `/mp liberar`. Segure o
+item no mundo cujo grupo deseja alterar. O comando escreve no `world-whitelist-mods.yml` só a linha nova, no lugar
+certo, sem mexer nos comentários nem no resto do arquivo, e aplica a alteração na hora a todos os mundos do grupo.
 `/mp liberar receita <ID>` usa a ferramenta na mão e o ID Forge exato do resultado. O comando também inclui a
-ferramenta em `ferramentas-permitidas` se necessário. O salvamento pode reformatar o YAML e remover comentários
-internos. Se houver mudanças de regras no disco, use `/mp recarregar` antes de registrar novas permissões.
+ferramenta em `ferramentas-permitidas` se necessário. Antes de gravar, o resultado é relido e comparado com a regra
+esperada; só num formato que não dá para editar no lugar o arquivo é regravado inteiro, e a versão anterior fica em
+`world-whitelist-mods.yml.pre-edicao`. Se houver mudanças de regras no disco, use `/mp recarregar` antes de registrar
+novas permissões.
 
 Essas listas permitem o uso direto dos itens e da magia identificada. A verificação de blocos afetados depende
 de o servidor emitir os eventos correspondentes, inclusive para ferramentas que mineram em área.
@@ -214,11 +222,14 @@ canal identificável dependem de integração com o mod. Máquinas já instalada
 
 ## 💬 Comandos (staff)
 
-`/mirrorprogress` ou `/mp` — permissão `mirrorprogress.admin` (OP).
+`/mirrorprogress` ou `/mp` — permissão `mirrorprogress.admin` (OP). As telas são desenhadas para o chat padrão do
+1.7.10 (320px de largura): título, seções centralizadas, colunas alinhadas ao pixel e, para quem está no jogo, dicas
+ao passar o mouse e comandos que se escrevem sozinhos com um clique. No console, o mesmo texto sai sem interação.
 
 | Comando | O que faz |
 |---|---|
-| `/mp status` | Grupos, mundos, quem está em cada um, o que está ligado. |
+| `/mp` ou `/mp status` | Painel: alertas, itens, o que é separado, grupos com mundos e jogadores, whitelist e exceções. |
+| `/mp ajuda` | Todos os comandos, cada um com explicação no mouse e clique para usar. |
 | `/mp info <jogador>` | Em que grupo ele está e os perfis guardados. |
 | `/mp ver <jogador> <grupo> [bau]` | Abre o inventário (ou o baú do fim) guardado, só para olhar. |
 | `/mp diagnostico <jogador> [testar]` | Dados de mods no jogador e quais são seguros. |
@@ -226,7 +237,7 @@ canal identificável dependem de integração com o mod. Máquinas já instalada
 | `/mp restaurar <jogador> <grupo> <n>` | Volta o perfil para o backup `n` (o atual vira backup). |
 | `/mp recarregar` | Relê `config.yml`, `mensagens.yml` e `world-whitelist-mods.yml`. |
 | `/mp item [jogador]` | Mostra o ID Forge do item na mão e a chave da magia ativa, quando disponível. |
-| `/mp liberar item` | Adiciona o item na mão a `ferramentas-permitidas` no grupo atual. |
+| `/mp liberar item` | Adiciona o item na mão a `ferramentas-permitidas` no grupo atual (permissão `mirrorprogress.liberar`). |
 | `/mp liberar magia` | Adiciona o item mágico na mão ou a magia ativa do Ars Magica 2 a `magias-permitidas`. |
 | `/mp liberar receita <ID Forge do resultado>` | Libera o resultado na bancada quando a receita usa a ferramenta na mão. |
 
