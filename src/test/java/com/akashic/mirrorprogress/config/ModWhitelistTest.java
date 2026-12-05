@@ -6,12 +6,49 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
 class ModWhitelistTest {
+
+    @Test
+    void exactItemsAndArsSpellKeysBelongOnlyToTheirGroup() throws Exception {
+        String key = "arsmagica2:spell/" + "a".repeat(64);
+        var config = ModWhitelist.read(yaml("""
+            grupos:
+              plots:
+                mundos: [akashic/plotworld]
+                ferramentas-permitidas: ["Mekanism:AtomicDisassembler", "Mekanism:AtomicDisassembler"]
+                magias-permitidas: ["Thaumcraft:FocusFire", "%s"]
+                receitas-das-ferramentas:
+                  - ferramenta: "Mekanism:AtomicDisassembler"
+                    resultados: ["other:output"]
+              other:
+                mundos: [other]
+            """.formatted(key)));
+        var plots = config.allowedByGroup().get("plots");
+        assertEquals(Set.of("minecraft"), plots.mods());
+        assertEquals(Set.of("Mekanism:AtomicDisassembler"), plots.tools());
+        assertEquals(Set.of("Thaumcraft:FocusFire", key), plots.spells());
+        assertEquals(Map.of("Mekanism:AtomicDisassembler", Set.of("other:output")), plots.recipes());
+        assertEquals(Set.of(), config.allowedByGroup().get("other").tools());
+        assertEquals(Set.of(), config.allowedByGroup().get("other").spells());
+    }
+
+    @Test
+    void rejectsBroadOrMalformedItemExceptions() throws Exception {
+        for (String option : List.of("ferramentas-permitidas: 'Mekanism:AtomicDisassembler'",
+            "ferramentas-permitidas: ['Mekanism:*']", "magias-permitidas: [280]",
+            "magias-permitidas: ['arsmagica2:spell/typo']", "magias-permitidas: ['arsmagica2:spellBase']",
+            "ferramentas-permitidas: ['arsmagica2:spellStaffNovice']",
+            "receitas-das-ferramentas: [{ferramenta: 'Mekanism:AtomicDisassembler', resultados: ['other:output']}]")) {
+            var input = yaml("grupos:\n  plots:\n    mundos: [plots]\n    " + option + "\n");
+            assertThrows(IllegalArgumentException.class, () -> ModWhitelist.read(input), option);
+        }
+    }
 
     @Test
     void bundledDefaultLeavesAllWorldsUnrestricted() throws Exception {
@@ -49,10 +86,10 @@ class ModWhitelistTest {
         assertEquals("mini", config.groups().groupOf("akashic/plots_x1").id());
         assertEquals("decoracao", config.groups().groupOf("akashic/plots_x12").id());
         assertEquals("principal", config.groups().groupOf("DIM-1").id());
-        assertEquals(Set.of("minecraft"), config.allowedByGroup().get("plots"));
-        assertEquals(Set.of("minecraft"), config.allowedByGroup().get("mini"));
-        assertEquals(Set.of("minecraft", "chisel"), config.allowedByGroup().get("decoracao"));
-        assertEquals(List.of("minecraft", "buildcraft|builders"), List.copyOf(config.allowedByGroup().get("principal")));
+        assertEquals(Set.of("minecraft"), config.allowedByGroup().get("plots").mods());
+        assertEquals(Set.of("minecraft"), config.allowedByGroup().get("mini").mods());
+        assertEquals(Set.of("minecraft", "chisel"), config.allowedByGroup().get("decoracao").mods());
+        assertEquals(List.of("minecraft", "buildcraft|builders"), List.copyOf(config.allowedByGroup().get("principal").mods()));
     }
 
     @Test
@@ -68,8 +105,8 @@ class ModWhitelistTest {
         var plots = config.groups().groupOf("akashic/plot.world");
         var decoracao = config.groups().groupOf("DECORACAO");
         assertEquals("Akashic/Plot.World", plots.displayName());
-        assertEquals(Set.of("minecraft"), config.allowedByGroup().get(plots.id()));
-        assertEquals(Set.of("minecraft", "chisel", "buildcraft|builders"), config.allowedByGroup().get(decoracao.id()));
+        assertEquals(Set.of("minecraft"), config.allowedByGroup().get(plots.id()).mods());
+        assertEquals(Set.of("minecraft", "chisel", "buildcraft|builders"), config.allowedByGroup().get(decoracao.id()).mods());
         assertNull(config.groups().groupOf("akashic/other"));
         assertThrows(IllegalArgumentException.class,
             () -> ModWhitelist.migrateLegacy(yaml("mundos: {PlotWorld: [], plotworld: [chisel]}")));
@@ -83,7 +120,7 @@ class ModWhitelistTest {
               Canal.De.Magias: [0, 23, 255, 23]
               OutroCanal: []
             """));
-        assertEquals(Set.of("minecraft"), config.allowedByGroup().get("plots"));
+        assertEquals(Set.of("minecraft"), config.allowedByGroup().get("plots").mods());
         assertEquals("plots", config.groups().groupOf("akashic/plotworld").id());
         assertThrows(IllegalArgumentException.class,
             () -> ModWhitelist.read(yaml("grupos: {}\ncanais-de-acoes: []")));
@@ -137,7 +174,7 @@ class ModWhitelistTest {
     void emergencyPolicyAppliesVanillaOnlyToEveryWorld() {
         ModWhitelist fallback = ModWhitelist.emergencyVanillaOnly();
         for (String world : List.of("world", "akashic/plots_3", "DIM-1")) {
-            assertEquals(Set.of("minecraft"), fallback.allowedByGroup().get(fallback.groups().groupOf(world).id()));
+            assertEquals(Set.of("minecraft"), fallback.allowedByGroup().get(fallback.groups().groupOf(world).id()).mods());
         }
     }
 

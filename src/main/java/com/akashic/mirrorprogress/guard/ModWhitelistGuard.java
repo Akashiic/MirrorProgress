@@ -4,6 +4,7 @@ import com.akashic.mirrorprogress.MirrorProgressPlugin;
 import com.akashic.mirrorprogress.config.ModWhitelist;
 import com.akashic.mirrorprogress.group.GroupResolver;
 import com.akashic.mirrorprogress.group.WorldGroup;
+import com.akashic.mirrorprogress.nms.ArsMagicaSpells;
 import com.akashic.mirrorprogress.util.AtomicFiles;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -19,6 +20,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
+import java.util.function.Predicate;
 import java.util.logging.Level;
 import org.bukkit.World;
 import org.bukkit.block.Block;
@@ -43,6 +45,7 @@ import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.inventory.CraftItemEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerBucketEvent;
 import org.bukkit.event.player.PlayerBucketFillEvent;
@@ -51,6 +54,7 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerPickupItemEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -61,10 +65,37 @@ public final class ModWhitelistGuard implements Listener {
     static final String UNKNOWN = "?";
     private static final long NOTICE_INTERVAL = TimeUnit.SECONDS.toNanos(2);
 
-    record Rule(Set<String> allowed, RegistryIds.Namespaces registry) {
+    record Rule(ModWhitelist.Allowances allowed, RegistryIds.Namespaces registry, boolean hasArsSpells) {
         @SuppressWarnings("deprecation") // 1.7.10 modded item IDs are not modern Bukkit namespaced keys.
-        String item(ItemStack item) {
+        String itemMod(ItemStack item) {
             return item == null ? null : denied(registry.items(), item.getTypeId());
+        }
+
+        @SuppressWarnings("deprecation")
+        String itemName(ItemStack item) {
+            return item == null ? null : registry.itemNames().get(item.getTypeId());
+        }
+
+        String craftingItem(ItemStack item) {
+            String name = itemName(item);
+            return name != null && allowed.tools().contains(name) ? null : itemMod(item);
+        }
+
+        boolean allowsToolRecipe(ItemStack output, ItemStack[] matrix) {
+            if (allowed.recipes().isEmpty()) {
+                return false;
+            }
+            String result = itemName(output);
+            if (result == null) {
+                return false;
+            }
+            for (ItemStack item : matrix) {
+                String tool = itemName(item);
+                if (tool != null && allowed.recipes().getOrDefault(tool, Set.of()).contains(result)) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         @SuppressWarnings("deprecation")
@@ -77,11 +108,11 @@ public final class ModWhitelistGuard implements Listener {
                 return null;
             }
             String namespace = namespaces.getOrDefault(id, UNKNOWN);
-            return allowed.contains(namespace) ? null : namespace;
+            return allowed.mods().contains(namespace) ? null : namespace;
         }
     }
 
-    private record Policy(GroupResolver groups, Map<String, Rule> rules) {
+    private record Policy(GroupResolver groups, Map<String, Rule> rules, RegistryIds.Namespaces registry) {
         Rule ruleFor(String worldName) {
             WorldGroup group = groups.groupOf(worldName);
             return group == null ? null : rules.get(group.id());
@@ -103,7 +134,7 @@ public final class ModWhitelistGuard implements Listener {
     public void start() {
         try {
             abilities = new ForgeAbilityHooks(this, plugin.getLogger());
-            abilities.installEvents();
+            abilities.installEvents(plugin.nms());
             // Mods can register channels after Bukkit enables the plugin.
             channelWatch = plugin.getServer().getScheduler().runTaskTimer(plugin, abilities::refreshChannels, 1L, 1L);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
@@ -165,7 +196,7 @@ public final class ModWhitelistGuard implements Listener {
         installPolicy(config, registry);
         if (policy != null) {
             Set<String> unknown = new LinkedHashSet<>();
-            config.allowedByGroup().values().forEach(unknown::addAll);
+            config.allowedByGroup().values().forEach(allowed -> unknown.addAll(allowed.mods()));
             unknown.removeAll(registry.registered());
             if (abilities != null) {
                 unknown.removeAll(abilities.loadedMods());
@@ -173,6 +204,18 @@ public final class ModWhitelistGuard implements Listener {
             if (!unknown.isEmpty()) {
                 plugin.getLogger().warning(ModWhitelist.FILE_NAME + ": modids não encontrados no Forge: "
                     + String.join(", ", unknown));
+            }
+            Set<String> items = new LinkedHashSet<>();
+            config.allowedByGroup().values().forEach(allowed -> {
+                items.addAll(allowed.tools());
+                items.addAll(allowed.spells());
+                allowed.recipes().values().forEach(items::addAll);
+            });
+            items.removeIf(ModWhitelist::isArsSpell);
+            items.removeAll(registry.itemNames().values());
+            if (!items.isEmpty()) {
+                plugin.getLogger().warning(ModWhitelist.FILE_NAME + ": itens não encontrados no Forge: "
+                    + String.join(", ", items) + ". Confira os IDs com /mp item.");
             }
         }
         for (String warning : config.groups().warnings()) {
@@ -237,8 +280,9 @@ public final class ModWhitelistGuard implements Listener {
             return;
         }
         Map<String, Rule> result = new LinkedHashMap<>();
-        config.allowedByGroup().forEach((group, allowed) -> result.put(group, new Rule(allowed, registry)));
-        policy = new Policy(config.groups(), Collections.unmodifiableMap(result));
+        config.allowedByGroup().forEach((group, allowed) -> result.put(group,
+            new Rule(allowed, registry, allowed.spells().stream().anyMatch(ModWhitelist::isArsSpell))));
+        policy = new Policy(config.groups(), Collections.unmodifiableMap(result), registry);
         if (abilities != null) {
             abilities.refreshChannels();
         }
@@ -248,12 +292,45 @@ public final class ModWhitelistGuard implements Listener {
         return startupError;
     }
 
-    public void forEachGroup(BiConsumer<WorldGroup, Set<String>> consumer) {
+    public void forEachGroup(BiConsumer<WorldGroup, ModWhitelist.Allowances> consumer) {
         if (policy != null) {
             for (WorldGroup group : policy.groups().groups()) {
                 consumer.accept(group, policy.rules().get(group.id()).allowed());
             }
         }
+    }
+
+    public record ItemIdentity(String registryName, String spellKey) {
+    }
+
+    @SuppressWarnings("deprecation")
+    public ItemIdentity identify(ItemStack item) throws ReflectiveOperationException {
+        RegistryIds.Namespaces registry = policy == null ? RegistryIds.namespaces() : policy.registry();
+        String name = registry.itemNames().get(item.getTypeId());
+        return new ItemIdentity(name, isArsCarrier(name) && abilities != null ? abilities.heldSpellKey(item) : null);
+    }
+
+    private static boolean isArsCarrier(String name) {
+        return ArsMagicaSpells.SCROLL.equals(name) || ArsMagicaSpells.BOOK.equals(name)
+            || ArsMagicaSpells.ARCANE_BOOK.equals(name);
+    }
+
+    private String deniedItem(Rule rule, ItemStack item) {
+        String mod = rule.itemMod(item);
+        if (mod == null) {
+            return null;
+        }
+        String name = rule.itemName(item);
+        if (name != null && (rule.allowed().tools().contains(name) || rule.allowed().spells().contains(name))) {
+            return null;
+        }
+        if (rule.hasArsSpells() && isArsCarrier(name) && abilities != null) {
+            String spell = abilities.heldSpellKey(item);
+            if (spell != null && rule.allowed().spells().contains(spell)) {
+                return null;
+            }
+        }
+        return mod;
     }
 
     private Rule rule(Player player) {
@@ -271,10 +348,22 @@ public final class ModWhitelistGuard implements Listener {
 
     boolean denyAbility(Player player, String mod) {
         Rule rule = rule(player);
-        if (rule == null || rule.allowed().contains(mod)) {
+        if (rule == null || rule.allowed().mods().contains(mod)) {
             return false;
         }
         inform(player, mod, UNKNOWN.equals(mod) ? "mods-por-mundo.acao-desconhecida" : "mods-por-mundo.habilidade");
+        return true;
+    }
+
+    boolean denyArsSpell(Player player, Predicate<Set<String>> allowsCast) {
+        Rule rule = rule(player);
+        if (rule == null || rule.allowed().mods().contains("arsmagica2")) {
+            return false;
+        }
+        if (rule.hasArsSpells() && allowsCast.test(rule.allowed().spells())) {
+            return false;
+        }
+        inform(player, "arsmagica2", "mods-por-mundo.habilidade");
         return true;
     }
 
@@ -291,7 +380,7 @@ public final class ModWhitelistGuard implements Listener {
             return false;
         }
         for (String mod : owners) {
-            if (!rule.allowed().contains(mod)) {
+            if (!rule.allowed().mods().contains(mod)) {
                 inform(player, mod, "mods-por-mundo.habilidade");
                 return true;
             }
@@ -341,7 +430,7 @@ public final class ModWhitelistGuard implements Listener {
         }
         String mod = rule.block(event.getClickedBlock());
         if (mod == null && event.getAction() != Action.PHYSICAL) {
-            mod = rule.item(event.getItem());
+            mod = deniedItem(rule, event.getItem());
         }
         if (mod != null) {
             // Some air interactions already deny the block half of the event. Explicitly deny both halves.
@@ -363,7 +452,7 @@ public final class ModWhitelistGuard implements Listener {
         if (rule == null) {
             return;
         }
-        String mod = rule.item(event.getItemInHand());
+        String mod = deniedItem(rule, event.getItemInHand());
         if (mod == null) {
             mod = rule.block(event.getBlockPlaced());
         }
@@ -384,7 +473,7 @@ public final class ModWhitelistGuard implements Listener {
         Rule rule = rule(player, event.getBlock().getWorld());
         if (rule != null) {
             String mod = rule.block(event.getBlock());
-            deny(player, event, mod != null ? mod : rule.item(player.getItemInHand()));
+            deny(player, event, mod != null ? mod : deniedItem(rule, player.getItemInHand()));
         }
     }
 
@@ -395,7 +484,7 @@ public final class ModWhitelistGuard implements Listener {
         World world = target.getWorld();
         Rule rule = rule(player, world);
         if (rule != null) {
-            denyEntityAction(player, world, event, target, rule.item(player.getItemInHand()));
+            denyEntityAction(player, world, event, target, deniedItem(rule, player.getItemInHand()));
         }
     }
 
@@ -406,7 +495,7 @@ public final class ModWhitelistGuard implements Listener {
         if (event.getDamager() instanceof Player player) {
             Rule rule = rule(player, world);
             if (rule != null) {
-                denyEntityAction(player, world, event, target, rule.item(player.getItemInHand()));
+                denyEntityAction(player, world, event, target, deniedItem(rule, player.getItemInHand()));
             }
         } else if (event.getDamager() instanceof Projectile projectile && projectile.getShooter() instanceof Player player) {
             if (rule(player, world) != null && abilities != null
@@ -466,12 +555,12 @@ public final class ModWhitelistGuard implements Listener {
         if (rule == null) {
             return;
         }
-        String mod = rule.item(player.getItemInHand());
+        String mod = deniedItem(rule, player.getItemInHand());
         if (mod == null) {
             mod = rule.block(event.getBlockClicked());
         }
         if (mod == null) {
-            mod = rule.item(event.getItemStack());
+            mod = deniedItem(rule, event.getItemStack());
         }
         deny(player, event, mod);
     }
@@ -483,10 +572,14 @@ public final class ModWhitelistGuard implements Listener {
             if (rule == null) {
                 return;
             }
-            String mod = rule.item(event.getCurrentItem());
+            ItemStack[] matrix = event.getInventory().getMatrix();
+            if (rule.allowsToolRecipe(event.getCurrentItem(), matrix)) {
+                return;
+            }
+            String mod = rule.craftingItem(event.getCurrentItem());
             if (mod == null) {
-                for (ItemStack ingredient : event.getInventory().getMatrix()) {
-                    mod = rule.item(ingredient);
+                for (ItemStack ingredient : matrix) {
+                    mod = rule.craftingItem(ingredient);
                     if (mod != null) {
                         break;
                     }
@@ -498,22 +591,22 @@ public final class ModWhitelistGuard implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onInventoryClick(InventoryClickEvent event) {
-        if (!(event.getWhoClicked() instanceof Player player)) {
+        if (event instanceof CraftItemEvent || !(event.getWhoClicked() instanceof Player player)) {
             return;
         }
         Rule rule = rule(player);
-        if (rule == null) {
+        if (rule == null || (event.getSlotType() != InventoryType.SlotType.RESULT && canArrangeRecipe(rule, event.getView()))) {
             return;
         }
         int hotbar = event.getHotbarButton();
         String mod = switch (event.getAction()) {
             case PICKUP_ALL, PICKUP_SOME, PICKUP_HALF, PICKUP_ONE, MOVE_TO_OTHER_INVENTORY, CLONE_STACK ->
-                rule.item(event.getCurrentItem());
-            case PLACE_ALL, PLACE_SOME, PLACE_ONE, COLLECT_TO_CURSOR -> rule.item(event.getCursor());
+                deniedItem(rule, event.getCurrentItem());
+            case PLACE_ALL, PLACE_SOME, PLACE_ONE, COLLECT_TO_CURSOR -> deniedItem(rule, event.getCursor());
             case SWAP_WITH_CURSOR, UNKNOWN ->
-                firstDenied(rule.item(event.getCursor()), rule.item(event.getCurrentItem()));
-            case HOTBAR_SWAP, HOTBAR_MOVE_AND_READD -> firstDenied(rule.item(event.getCurrentItem()),
-                hotbar >= 0 && hotbar < 9 ? rule.item(player.getInventory().getItem(hotbar)) : null);
+                firstDenied(deniedItem(rule, event.getCursor()), deniedItem(rule, event.getCurrentItem()));
+            case HOTBAR_SWAP, HOTBAR_MOVE_AND_READD -> firstDenied(deniedItem(rule, event.getCurrentItem()),
+                hotbar >= 0 && hotbar < 9 ? deniedItem(rule, player.getInventory().getItem(hotbar)) : null);
             case NOTHING, DROP_ALL_CURSOR, DROP_ONE_CURSOR, DROP_ALL_SLOT, DROP_ONE_SLOT -> null;
         };
         deny(player, event, mod);
@@ -523,11 +616,11 @@ public final class ModWhitelistGuard implements Listener {
     public void onInventoryDrag(InventoryDragEvent event) {
         if (event.getWhoClicked() instanceof Player player) {
             Rule rule = rule(player);
-            if (rule != null) {
-                String mod = rule.item(event.getOldCursor());
+            if (rule != null && (!canArrangeRecipe(rule, event.getView()) || event.getRawSlots().contains(0))) {
+                String mod = deniedItem(rule, event.getOldCursor());
                 if (mod == null) {
                     for (ItemStack item : event.getNewItems().values()) {
-                        mod = rule.item(item);
+                        mod = deniedItem(rule, item);
                         if (mod != null) {
                             break;
                         }
@@ -538,6 +631,11 @@ public final class ModWhitelistGuard implements Listener {
         }
     }
 
+    private static boolean canArrangeRecipe(Rule rule, InventoryView view) {
+        // The table and the player's own inventory can stage ingredients. CraftItemEvent still checks the result.
+        return view.getTopInventory().getType() == InventoryType.WORKBENCH && !rule.allowed().recipes().isEmpty();
+    }
+
     private static String firstDenied(String first, String second) {
         return first != null ? first : second;
     }
@@ -546,7 +644,7 @@ public final class ModWhitelistGuard implements Listener {
     public void onDispense(BlockDispenseEvent event) {
         if (policy != null) {
             Rule rule = policy.ruleFor(event.getBlock().getWorld().getName());
-            if (rule != null && (rule.item(event.getItem()) != null || rule.block(event.getBlock()) != null)) {
+            if (rule != null && (rule.itemMod(event.getItem()) != null || rule.block(event.getBlock()) != null)) {
                 event.setCancelled(true);
             }
         }
@@ -560,7 +658,7 @@ public final class ModWhitelistGuard implements Listener {
     private void checkItem(Player player, Cancellable event, ItemStack item) {
         Rule rule = rule(player);
         if (rule != null) {
-            deny(player, event, rule.item(item));
+            deny(player, event, deniedItem(rule, item));
         }
     }
 }

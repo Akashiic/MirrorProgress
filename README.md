@@ -128,7 +128,14 @@ grupos:
     nome: "Plots"
     mundos:
       - akashic/plotworld
-    mods-permitidos: [] # Só Minecraft
+    mods-permitidos: []
+    ferramentas-permitidas:
+      - "Mekanism:AtomicDisassembler"
+      - "allthemodiumlegacy:processing_hammer"
+    magias-permitidas: []
+    receitas-das-ferramentas:
+      - ferramenta: "allthemodiumlegacy:processing_hammer"
+        resultados: ["allthemodiumlegacy:stripped_ancient_log"]
   decoracao:
     nome: "Decoração"
     mundos:
@@ -138,10 +145,10 @@ grupos:
 
 Os nomes de mundo aceitam `*` e `?`. Nome exato tem prioridade, seguido pelo curinga mais específico.
 Em caso de empate entre curingas, vale o primeiro grupo no arquivo. Maiúsculas e minúsculas são equivalentes.
-`minecraft` é incluído automaticamente. Omitir `mods-permitidos` também libera só o Minecraft.
+`minecraft` é incluído automaticamente. `mods-permitidos` libera mods inteiros e pode ser omitido.
 Mundos que não correspondem a nenhum grupo ficam livres. Use `"*"` em um grupo para aplicar uma regra geral.
 
-`/mp status` mostra os grupos ativos e seus modids. O console avisa sobre modids que o Forge não reconhece.
+`/mp status` mostra as listas de cada grupo. O console avisa sobre modids e itens que o Forge não reconhece.
 Um erro ao recarregar mantém as listas anteriores. O MirrorProgress rejeita chaves YAML repetidas.
 Se o arquivo estiver inválido ou faltar durante uma reinicialização, o plugin recupera a última versão
 válida. Quando a recuperação falha, entra em contingência vanilla em todos os mundos até a correção.
@@ -157,6 +164,24 @@ Os itens que o jogador já possui permanecem disponíveis para descarte. Para ma
 `mirrorprogress.mods.ignorar` libera as ações da whitelist para quem a receber. A permissão vem desativada
 por padrão, inclusive para operadores. Os bloqueios de
 armazenamento compartilhado em `config.yml` continuam a valer.
+
+#### Ferramentas e magias individuais
+
+- `ferramentas-permitidas` permite usar os itens listados, inclusive ao minerar ou atacar. Segure a ferramenta e
+  execute `/mp item` para copiar o ID Forge exato, com as maiúsculas e minúsculas do registro. A ferramenta
+  também pode entrar na bancada, como ingrediente ou resultado, quando os demais itens são permitidos.
+- `magias-permitidas` aceita IDs Forge de itens mágicos e chaves individuais do Ars Magica 2. Para identificar uma
+  magia do Ars Magica, segure o pergaminho ou selecione a magia no livro e copie a **Chave da magia ativa** de
+  `/mp item`. Cada combinação de formas, componentes e modificadores tem sua própria chave. A integração
+  individual do Ars Magica é para pergaminhos e livros.
+- `receitas-das-ferramentas` libera receitas por ferramenta e resultado exatos, como as do Martelo de
+  Processamento. A ferramenta precisa estar em `ferramentas-permitidas` e na receita da bancada. A liberação
+  permite os ingredientes exigidos por essa receita e a retirada do resultado da bancada.
+
+Essas listas permitem o uso direto e o manuseio dos itens. Blocos, entidades, dispensadores, comandos
+e canais Forge continuam seguindo `mods-permitidos`. Habilidades acionadas apenas por um pacote de mod
+dependem de uma integração que identifique a ação no servidor. A verificação de blocos afetados depende de o
+servidor emitir os eventos correspondentes, inclusive para ferramentas que mineram em área.
 
 #### Ações Forge, comandos e habilidades
 
@@ -188,12 +213,13 @@ canal identificável dependem de integração com o mod. Máquinas já instalada
 | `/mp backups <jogador> <grupo>` | Versões antigas do perfil. |
 | `/mp restaurar <jogador> <grupo> <n>` | Volta o perfil para o backup `n` (o atual vira backup). |
 | `/mp recarregar` | Relê `config.yml`, `mensagens.yml` e `world-whitelist-mods.yml`. |
+| `/mp item [jogador]` | Mostra o ID Forge do item na mão e a chave da magia ativa, quando disponível. |
 
 ## 📁 Arquivos
 
 | Onde | O quê |
 |---|---|
-| `world-whitelist-mods.yml` | Whitelist de modids por grupo de mundos. |
+| `world-whitelist-mods.yml` | Whitelist de mods, ferramentas e magias por grupo de mundos. |
 | `perfis/<grupo>/<uuid>.yml` | O progresso guardado de cada jogador em cada grupo (dá para abrir e ler). |
 | `backups/<grupo>/<uuid>/` | As versões anteriores (as terminadas em `-atual` são do progresso que estava em uso). |
 | `logs/trocas-AAAA-MM.log` | Uma linha por troca: quem, de onde, para onde, quantos itens. |

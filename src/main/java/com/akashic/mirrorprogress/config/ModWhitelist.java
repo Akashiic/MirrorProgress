@@ -28,13 +28,23 @@ import org.yaml.snakeyaml.nodes.SequenceNode;
 import org.yaml.snakeyaml.nodes.Tag;
 
 /** Mod allowlists for named groups of worlds, independently of the progress groups. */
-public record ModWhitelist(GroupResolver groups, Map<String, Set<String>> allowedByGroup) {
+public record ModWhitelist(GroupResolver groups, Map<String, Allowances> allowedByGroup) {
+
+    public record Allowances(Set<String> mods, Set<String> tools, Set<String> spells, Map<String, Set<String>> recipes) {
+    }
 
     public static final String FILE_NAME = "world-whitelist-mods.yml";
     public static final String LEGACY_FILE_NAME = "mods-por-mundo.yml";
     public static final String LAST_GOOD_FILE_NAME = "world-whitelist-mods.last-good.yml";
     private static final Pattern MOD_ID = Pattern.compile("[a-z0-9_][a-z0-9_.|\\-]*");
-    private static final Set<String> GROUP_KEYS = Set.of("nome", "mundos", "mods-permitidos");
+    private static final Pattern ITEM_ID = Pattern.compile("[A-Za-z0-9_][A-Za-z0-9_.|\\-]*:[A-Za-z0-9_./|\\-]+");
+    private static final Pattern ARS_SPELL = Pattern.compile("arsmagica2:spell/[0-9a-f]{64}");
+    private static final Set<String> ARS_SPELL_ITEMS = Set.of("arsmagica2:spellBase", "arsmagica2:spellBook",
+        "arsmagica2:arcane_spellbook",
+        "arsmagica2:spellStaffNovice", "arsmagica2:spellStaffJourneyman", "arsmagica2:spellStaffMaster",
+        "arsmagica2:magitechStaff");
+    private static final Set<String> GROUP_KEYS = Set.of("nome", "mundos", "mods-permitidos",
+        "ferramentas-permitidas", "magias-permitidas", "receitas-das-ferramentas");
     private static final Set<String> FILE_KEYS = Set.of("grupos", "canais-de-acoes");
 
     public static YamlConfiguration readYaml(String content) throws InvalidConfigurationException {
@@ -94,7 +104,8 @@ public record ModWhitelist(GroupResolver groups, Map<String, Set<String>> allowe
 
     public static ModWhitelist emergencyVanillaOnly() {
         var fallback = new WorldGroup("contingencia", "Contingência", List.of("*"));
-        return new ModWhitelist(new GroupResolver(List.of(fallback)), Map.of(fallback.id(), Set.of("minecraft")));
+        return new ModWhitelist(new GroupResolver(List.of(fallback)),
+            Map.of(fallback.id(), new Allowances(Set.of("minecraft"), Set.of(), Set.of(), Map.of())));
     }
 
     public static ModWhitelist read(ConfigurationSection yaml) {
@@ -102,12 +113,12 @@ public record ModWhitelist(GroupResolver groups, Map<String, Set<String>> allowe
             throw new IllegalArgumentException("use 'grupos: {}' ou defina os grupos com 'mundos' e 'mods-permitidos'");
         }
         var groups = new ArrayList<WorldGroup>();
-        Map<String, Set<String>> allowedByGroup = new LinkedHashMap<>();
+        Map<String, Allowances> allowedByGroup = new LinkedHashMap<>();
         for (var entry : yaml.getConfigurationSection("grupos").getValues(false).entrySet()) {
             String id = entry.getKey();
             if (!(entry.getValue() instanceof ConfigurationSection group)
                 || !GROUP_KEYS.containsAll(group.getKeys(false))) {
-                throw new IllegalArgumentException("use 'nome', 'mundos' e 'mods-permitidos' no grupo '" + id + "'");
+                throw new IllegalArgumentException("grupo inválido ou opção desconhecida em '" + id + "'");
             }
             if (!(group.get("nome", id) instanceof String name)
                 || !(group.get("mundos") instanceof List<?> worlds)
@@ -132,13 +143,62 @@ public record ModWhitelist(GroupResolver groups, Map<String, Set<String>> allowe
                 }
                 allowed.add(normalize(text));
             }
-            allowedByGroup.put(id, Collections.unmodifiableSet(allowed));
+            var tools = readItems(group, id, "ferramentas-permitidas");
+            allowedByGroup.put(id, new Allowances(Collections.unmodifiableSet(allowed), tools,
+                readItems(group, id, "magias-permitidas"), readRecipes(group, id, tools)));
         }
         // A 1.2.0 file may still contain selectors. The whole channel is now covered automatically.
         if (yaml.contains("canais-de-acoes") && !yaml.isConfigurationSection("canais-de-acoes")) {
             throw new IllegalArgumentException("'canais-de-acoes' era um mapa de canais na versão 1.2.0");
         }
         return new ModWhitelist(new GroupResolver(groups), Collections.unmodifiableMap(allowedByGroup));
+    }
+
+    private static Map<String, Set<String>> readRecipes(ConfigurationSection group, String id, Set<String> tools) {
+        String key = "receitas-das-ferramentas";
+        if (!(group.get(key, List.of()) instanceof List<?> entries)) {
+            throw new IllegalArgumentException("'" + key + "' precisa ser uma lista no grupo '" + id + "'");
+        }
+        var recipes = new LinkedHashMap<String, Set<String>>();
+        for (Object entry : entries) {
+            if (!(entry instanceof Map<?, ?> recipe) || !recipe.keySet().equals(Set.of("ferramenta", "resultados"))
+                || !(recipe.get("ferramenta") instanceof String tool) || !tools.contains(tool)
+                || !(recipe.get("resultados") instanceof List<?> results) || recipes.containsKey(tool)) {
+                throw new IllegalArgumentException("em '" + key + "', liste cada ferramenta permitida e seus resultados uma vez"
+                    + " no grupo '" + id + "': " + entry);
+            }
+            var names = new LinkedHashSet<String>();
+            for (Object result : results) {
+                if (!(result instanceof String name) || !ITEM_ID.matcher(name).matches() || isArsSpell(name)) {
+                    throw new IllegalArgumentException("resultado de receita inválido no grupo '" + id + "': " + result);
+                }
+                names.add(name);
+            }
+            recipes.put(tool, Collections.unmodifiableSet(names));
+        }
+        return Collections.unmodifiableMap(recipes);
+    }
+
+    private static Set<String> readItems(ConfigurationSection group, String id, String key) {
+        if (!(group.get(key, List.of()) instanceof List<?> entries)) {
+            throw new IllegalArgumentException("'" + key + "' precisa ser uma lista no grupo '" + id + "'");
+        }
+        var result = new LinkedHashSet<String>();
+        for (Object entry : entries) {
+            if (!(entry instanceof String name) || !ITEM_ID.matcher(name).matches()
+                || (name.startsWith("arsmagica2:spell/") && (!key.equals("magias-permitidas") || !isArsSpell(name)))) {
+                throw new IllegalArgumentException("ID inválido em '" + key + "' no grupo '" + id + "': " + entry);
+            }
+            if (ARS_SPELL_ITEMS.contains(name)) {
+                throw new IllegalArgumentException("no grupo '" + id + "', use /mp item para copiar a chave da magia de " + name);
+            }
+            result.add(name);
+        }
+        return Collections.unmodifiableSet(result);
+    }
+
+    public static boolean isArsSpell(String name) {
+        return ARS_SPELL.matcher(name).matches();
     }
 
     /** Converts the previous exact-name format without widening any of its policies. */

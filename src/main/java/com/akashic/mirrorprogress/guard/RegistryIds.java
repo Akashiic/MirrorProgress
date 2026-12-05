@@ -16,12 +16,15 @@ import org.bukkit.Bukkit;
 final class RegistryIds {
 
     /** Forge serializes blocks and items in separate numeric registries, each with its own discriminator. */
-    record Namespaces(Map<Integer, String> blocks, Map<Integer, String> items, Set<String> registered) {
-        static final Namespaces EMPTY = new Namespaces(Map.of(), Map.of(), Set.of());
+    record Namespaces(Map<Integer, String> blocks, Map<Integer, String> items, Map<Integer, String> itemNames,
+                      Set<String> registered) {
+        static final Namespaces EMPTY = new Namespaces(Map.of(), Map.of(), Map.of(), Set.of());
 
         static Namespaces fromSnapshot(Map<?, ?> ids) {
             Map<Integer, String> blocks = new HashMap<>();
             Map<Integer, String> items = new HashMap<>();
+            Map<Integer, String> itemNames = new HashMap<>();
+            Set<Integer> ambiguousItems = new HashSet<>();
             Set<String> registered = new HashSet<>();
             for (var entry : ids.entrySet()) {
                 if (!(entry.getKey() instanceof String name) || !(entry.getValue() instanceof Integer id)
@@ -38,12 +41,16 @@ final class RegistryIds {
                 if (existing != null && !existing.equals(namespace)) {
                     throw new IllegalArgumentException("id Forge ambíguo: " + id);
                 }
+                if (registry == items && itemNames.put(id, name.substring(1)) != null) {
+                    ambiguousItems.add(id);
+                }
                 registered.add(namespace);
             }
             if (!"minecraft".equals(blocks.get(1)) || !"minecraft".equals(items.get(280))) {
                 throw new IllegalArgumentException("registro Forge sem as entradas esperadas de pedra e graveto");
             }
-            return new Namespaces(Map.copyOf(blocks), Map.copyOf(items), Set.copyOf(registered));
+            ambiguousItems.forEach(itemNames::remove);
+            return new Namespaces(Map.copyOf(blocks), Map.copyOf(items), Map.copyOf(itemNames), Set.copyOf(registered));
         }
     }
 

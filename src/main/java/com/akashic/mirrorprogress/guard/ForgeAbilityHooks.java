@@ -1,5 +1,8 @@
 package com.akashic.mirrorprogress.guard;
 
+import com.akashic.mirrorprogress.nms.ArsMagicaSpells;
+import com.akashic.mirrorprogress.nms.Nms;
+import com.akashic.mirrorprogress.nms.NmsException;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
@@ -20,6 +23,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 
 /** Bridges the player-initiated abilities that do not go through Bukkit item and block events. */
 final class ForgeAbilityHooks {
@@ -45,6 +49,7 @@ final class ForgeAbilityHooks {
     private boolean reportedFailure;
     private int channelCount = -1;
     private int ticksSinceScan;
+    private ArsMagicaSpells arsSpells;
 
     ForgeAbilityHooks(ModWhitelistGuard guard, Logger logger) throws ReflectiveOperationException {
         this.guard = guard;
@@ -67,16 +72,18 @@ final class ForgeAbilityHooks {
         channelNames = registry.getMethod("channelNamesFor", side);
     }
 
-    void installEvents() {
+    void installEvents(Nms nms) {
         try {
             Class<?> spell = load("am2.api.events.SpellCastingEvent$Pre");
             Field caster = spell.getField("caster");
+            Field stack = installSpellIdentity(nms, spell);
             registerEvent(spell, event -> player(caster.get(event)) instanceof Player player
-                && guard.denyAbility(player, "arsmagica2"));
+                && guard.denyArsSpell(player, allowed -> allowsArsCast(stack, event, player, allowed)));
             logger.info("Whitelist: evento de conjuração do Ars Magica conectado.");
         } catch (ClassNotFoundException ignored) {
             // Ars Magica is optional.
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            arsSpells = null;
             logger.log(Level.WARNING, "Não foi possível conectar o evento de magia do Ars Magica.", e);
         }
         try {
@@ -88,6 +95,41 @@ final class ForgeAbilityHooks {
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             logger.log(Level.WARNING, "Não foi possível conectar os comandos Forge à whitelist.", e);
         }
+    }
+
+    private Field installSpellIdentity(Nms nms, Class<?> event) {
+        if (nms != null) {
+            try {
+                Field stack = event.getField("stack");
+                arsSpells = new ArsMagicaSpells(nms);
+                return stack;
+            } catch (ReflectiveOperationException | NmsException | RuntimeException | LinkageError e) {
+                logger.log(Level.WARNING, "A whitelist não conseguiu identificar magias individuais do Ars Magica.", e);
+            }
+        }
+        return null;
+    }
+
+    private boolean allowsArsCast(Field stack, Object event, Player player, Set<String> allowed) {
+        if (stack != null) {
+            try {
+                return arsSpells.allowsCast(stack.get(event), player.getItemInHand(), allowed::contains);
+            } catch (ReflectiveOperationException | NmsException | RuntimeException | LinkageError e) {
+                reportFailure(e);
+            }
+        }
+        return false;
+    }
+
+    String heldSpellKey(ItemStack item) {
+        if (arsSpells != null) {
+            try {
+                return arsSpells.heldKey(item);
+            } catch (ReflectiveOperationException | NmsException | RuntimeException | LinkageError e) {
+                reportFailure(e);
+            }
+        }
+        return null;
     }
 
     void refreshChannels() {

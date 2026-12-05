@@ -35,7 +35,7 @@ import org.bukkit.inventory.ItemStack;
 public final class AdminCommand implements TabExecutor {
 
     private static final List<String> SUBCOMMANDS =
-        List.of("status", "info", "ver", "diagnostico", "backups", "restaurar", "recarregar");
+        List.of("status", "info", "item", "ver", "diagnostico", "backups", "restaurar", "recarregar");
 
     private final MirrorProgressPlugin plugin;
 
@@ -54,6 +54,7 @@ public final class AdminCommand implements TabExecutor {
             switch (sub) {
                 case "status" -> status(sender);
                 case "info" -> info(sender, args);
+                case "item" -> identifyItem(sender, args);
                 case "ver" -> view(sender, args);
                 case "diagnostico" -> diagnose(sender, args);
                 case "backups" -> backups(sender, args);
@@ -78,6 +79,7 @@ public final class AdminCommand implements TabExecutor {
     private void help(CommandSender s, String label) {
         line(s, "&b/" + label + " status &7- grupos, mundos e o que está ligado");
         line(s, "&b/" + label + " info <jogador> &7- em que grupo ele está e os perfis guardados");
+        line(s, "&b/" + label + " item [jogador] &7- ID Forge e chave da magia na mão");
         line(s, "&b/" + label + " ver <jogador> <grupo> [bau] &7- ver o inventário guardado (só leitura)");
         line(s, "&b/" + label + " diagnostico <jogador> [testar] &7- dados de mods no jogador");
         line(s, "&b/" + label + " backups <jogador> <grupo> &7- versões antigas do perfil");
@@ -91,9 +93,18 @@ public final class AdminCommand implements TabExecutor {
         if (plugin.modWhitelist().startupError() != null) {
             line(s, "&c" + plugin.modWhitelist().startupError());
         }
-        plugin.modWhitelist().forEachGroup((group, ids) ->
+        plugin.modWhitelist().forEachGroup((group, allowed) -> {
             line(s, "&7Mods permitidos em &b" + group.displayName() + " &8(" + group.id() + ")&7: &f"
-                + String.join(", ", ids) + " &8[" + String.join(", ", group.patterns()) + "]"));
+                + String.join(", ", allowed.mods()) + " &8[" + String.join(", ", group.patterns()) + "]");
+            if (!allowed.tools().isEmpty()) {
+                line(s, "  &7Ferramentas &8· &f" + String.join(", ", allowed.tools()));
+            }
+            if (!allowed.spells().isEmpty()) {
+                line(s, "  &7Magias &8· &f" + String.join(", ", allowed.spells()));
+            }
+            allowed.recipes().forEach((tool, results) ->
+                line(s, "  &7Receitas com &f" + tool + " &8· &f" + String.join(", ", results)));
+        });
         if (settings == null) {
             line(s, "&cconfig.yml com erro: trocas entre mundos bloqueadas até corrigir (/mp recarregar)");
             return;
@@ -125,6 +136,29 @@ public final class AdminCommand implements TabExecutor {
         line(s, "&7Mods: &f" + (mods.isEmpty() ? "nenhum" : mods));
         plugin.guard().blocked().forEach((group, ids) ->
             line(s, "&7Bloqueados em &b" + group + "&7: &f" + ids.size() + " bloco(s)/item(ns) de armazenamento compartilhado"));
+    }
+
+    private void identifyItem(CommandSender sender, String[] args) throws ReflectiveOperationException {
+        Player target = args.length > 1 ? online(args[1]) : sender instanceof Player player ? player : null;
+        if (target == null) {
+            throw new IllegalArgumentException(args.length > 1 ? "jogador offline ou não encontrado: " + args[1]
+                : "use /mp item <jogador>");
+        }
+        ItemStack item = target.getItemInHand();
+        if (item == null || item.getType() == org.bukkit.Material.AIR || item.getAmount() <= 0) {
+            line(sender, "&7Nenhum item na mão de &f" + target.getName() + "&7.");
+            return;
+        }
+        var id = plugin.modWhitelist().identify(item);
+        if (id.registryName() == null) {
+            line(sender, "&cO Forge não identificou o item na mão de " + target.getName() + ".");
+            return;
+        }
+        line(sender, "&b&lMirrorProgress &8· &7Item na mão de &f" + target.getName());
+        line(sender, "&7Registro Forge &8· &f" + id.registryName());
+        if (id.spellKey() != null) {
+            line(sender, "&7Chave da magia ativa &8· &f" + id.spellKey());
+        }
     }
 
     private void info(CommandSender s, String[] args) {

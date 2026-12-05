@@ -1,9 +1,12 @@
 package com.akashic.mirrorprogress.guard;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.akashic.mirrorprogress.config.ModWhitelist.Allowances;
 import java.lang.reflect.Proxy;
 import java.util.Map;
 import java.util.Set;
@@ -25,29 +28,48 @@ class ModWhitelistRuleTest {
     @Test
     void vanillaAndExplicitNamespacesAreAllowedForBlocksAndItems() {
         var registry = RegistryIds.Namespaces.fromSnapshot(IDS);
-        var vanilla = new ModWhitelistGuard.Rule(Set.of("minecraft"), registry);
-        var decoracao = new ModWhitelistGuard.Rule(Set.of("minecraft", "chisel"), registry);
+        var vanilla = rule(Set.of("minecraft"), registry);
+        var decoracao = rule(Set.of("minecraft", "chisel"), registry);
 
         assertNull(vanilla.block(block(1)));
-        assertNull(vanilla.item(new ItemStack(Material.STICK)));
+        assertNull(vanilla.itemMod(new ItemStack(Material.STICK)));
         assertNull(vanilla.block(block(0)));
-        assertNull(vanilla.item(null));
+        assertNull(vanilla.itemMod(null));
         assertEquals("chisel", vanilla.block(block(3110)));
-        assertEquals("chisel", vanilla.item(item(3110)));
+        assertEquals("chisel", vanilla.itemMod(item(3110)));
         assertNull(decoracao.block(block(3110)));
-        assertNull(decoracao.item(item(3110)));
-        assertEquals("buildcraft|builders", decoracao.item(item(7600)));
+        assertNull(decoracao.itemMod(item(3110)));
+        assertEquals("buildcraft|builders", decoracao.itemMod(item(7600)));
+        assertEquals("BuildCraft|Builders:templateItem", vanilla.itemName(item(7600)));
     }
 
     @Test
     void missingIdsAreDeniedAndItemIdsDoNotStandInForBlockIds() {
-        var rule = new ModWhitelistGuard.Rule(Set.of("minecraft"), RegistryIds.Namespaces.fromSnapshot(IDS));
+        var rule = rule(Set.of("minecraft"), RegistryIds.Namespaces.fromSnapshot(IDS));
         assertEquals("?", rule.block(block(280)));
-        assertEquals("?", rule.item(item(1)));
-        assertEquals("?", rule.item(item(31999)));
-        assertEquals("?", new ModWhitelistGuard.Rule(Set.of("minecraft"), RegistryIds.Namespaces.EMPTY)
+        assertEquals("?", rule.itemMod(item(1)));
+        assertEquals("?", rule.itemMod(item(31999)));
+        assertEquals("?", rule(Set.of("minecraft"), RegistryIds.Namespaces.EMPTY)
             .block(block(1)));
         assertThrows(IllegalArgumentException.class, () -> RegistryIds.Namespaces.fromSnapshot(Map.of()));
+    }
+
+    @Test
+    void toolRecipesRequireTheExactToolAndResult() {
+        var registry = RegistryIds.Namespaces.fromSnapshot(IDS);
+        String tool = "BuildCraft|Builders:templateItem";
+        var allowed = new Allowances(Set.of("minecraft"), Set.of(tool), Set.of(), Map.of(tool, Set.of("Chisel:marble")));
+        var rule = new ModWhitelistGuard.Rule(allowed, registry, false);
+
+        assertNull(rule.craftingItem(item(7600)));
+        assertEquals("chisel", rule.craftingItem(item(3110)));
+        assertTrue(rule.allowsToolRecipe(item(3110), new ItemStack[]{null, item(7600)}));
+        assertFalse(rule.allowsToolRecipe(item(3110), new ItemStack[]{null, item(280)}));
+        assertFalse(rule.allowsToolRecipe(item(280), new ItemStack[]{item(7600)}));
+    }
+
+    private static ModWhitelistGuard.Rule rule(Set<String> mods, RegistryIds.Namespaces registry) {
+        return new ModWhitelistGuard.Rule(new Allowances(mods, Set.of(), Set.of(), Map.of()), registry, false);
     }
 
     @SuppressWarnings("deprecation")

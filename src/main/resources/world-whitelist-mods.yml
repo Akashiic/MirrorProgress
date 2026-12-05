@@ -3,6 +3,7 @@
 # Entre padrões com a mesma especificidade, vale o primeiro grupo no arquivo.
 # Mundos sem grupo ficam livres. Use "*" para listar todos os mundos.
 # Minecraft é sempre permitido. Use os modids do Forge para liberar outros mods.
+# Use /mp item com a ferramenta ou a magia na mão para copiar seu ID exato.
 #
 # Exemplo:
 # grupos:
@@ -11,5 +12,10 @@
 #     mundos:
 #       - akashic/plotworld
 #       - "akashic/plots_*"
-#     mods-permitidos: [] # só Minecraft. Use [chisel] para liberar também o Chisel.
+#     mods-permitidos: [] # Use [chisel] para liberar o Chisel inteiro.
+#     ferramentas-permitidas: ["Mekanism:AtomicDisassembler", "allthemodiumlegacy:processing_hammer"]
+#     magias-permitidas: [] # ID Forge de um item mágico ou chave individual do Ars Magica 2.
+#     receitas-das-ferramentas:
+#       - ferramenta: "allthemodiumlegacy:processing_hammer"
+#         resultados: ["allthemodiumlegacy:stripped_ancient_log"]
 grupos: {}
