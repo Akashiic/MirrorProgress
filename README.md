@@ -116,6 +116,96 @@ esses dados por grupo:
 Se um mod não aceitar os dados direito na hora da troca, a troca é cancelada, o jogador volta como estava e o
 console diz qual id tirar da lista.
 
+### ✦ Mods permitidos por mundo
+
+Edite `plugins/MirrorProgress/world-whitelist-mods.yml` e execute `/mp recarregar`. Cada grupo reúne mundos que
+compartilham a mesma lista de mods permitidos. Os grupos da whitelist são independentes dos grupos de progresso.
+Use os nomes dos mundos no Bukkit/Multiverse e os modids que aparecem antes de `:` no registro do Forge.
+
+```yaml
+grupos:
+  plots:
+    nome: "Plots"
+    mundos:
+      - akashic/plotworld
+    mods-permitidos: []
+    ferramentas-permitidas:
+      - "Mekanism:AtomicDisassembler"
+      - "allthemodiumlegacy:processing_hammer"
+    magias-permitidas: []
+    receitas-das-ferramentas:
+      - ferramenta: "allthemodiumlegacy:processing_hammer"
+        resultados: ["allthemodiumlegacy:stripped_ancient_log"]
+  decoracao:
+    nome: "Decoração"
+    mundos:
+      - "akashic/decor_*"
+    mods-permitidos: [chisel] # Minecraft + Chisel
+```
+
+Os nomes de mundo aceitam `*` e `?`. Nome exato tem prioridade, seguido pelo curinga mais específico.
+Em caso de empate entre curingas, vale o primeiro grupo no arquivo. Maiúsculas e minúsculas são equivalentes.
+`minecraft` é incluído automaticamente. `mods-permitidos` libera mods inteiros e pode ser omitido.
+Mundos que não correspondem a nenhum grupo ficam livres. Use `"*"` em um grupo para aplicar uma regra geral.
+
+`/mp status` mostra as listas de cada grupo. O console avisa sobre modids e itens que o Forge não reconhece.
+Um erro ao recarregar mantém as listas anteriores. O MirrorProgress rejeita chaves YAML repetidas.
+Se o arquivo estiver inválido ou faltar durante uma reinicialização, o plugin recupera a última versão
+válida. Quando a recuperação falha, entra em contingência vanilla em todos os mundos até a correção.
+Se a leitura do registro Forge falhar na inicialização, as ações que exigem identificar itens e blocos ficam
+bloqueadas nos mundos da política em vigor.
+
+Ao atualizar da versão 1.1.0, o plugin cria `world-whitelist-mods.yml` a partir de `mods-por-mundo.yml` se o novo
+arquivo ainda não existir. A migração cria um grupo por mundo configurado e preserva o arquivo antigo como referência.
+
+A whitelist verifica uso e colocação, quebra de blocos, ataques, consumo, coleta do chão, operações de
+inventário, receitas da bancada e a ejeção por dispensadores quando o Crucible publica o evento correspondente.
+Os itens que o jogador já possui permanecem disponíveis para descarte. Para manutenção, a permissão
+`mirrorprogress.mods.ignorar` libera as ações da whitelist para quem a receber. A permissão vem desativada
+por padrão, inclusive para operadores. Os bloqueios de
+armazenamento compartilhado em `config.yml` continuam a valer.
+
+#### Ferramentas e magias individuais
+
+- `ferramentas-permitidas` permite usar os itens listados, inclusive ao minerar ou atacar. Segure a ferramenta e
+  execute `/mp item` para copiar o ID Forge exato, com as maiúsculas e minúsculas do registro. A ferramenta
+  também pode entrar na bancada, como ingrediente ou resultado, quando os demais itens são permitidos.
+- `magias-permitidas` aceita IDs Forge de itens mágicos e chaves individuais do Ars Magica 2. Para identificar uma
+  magia do Ars Magica, segure o pergaminho ou selecione a magia no livro e copie a **Chave da magia ativa** de
+  `/mp item`. Cada combinação de formas, componentes e modificadores tem sua própria chave. A integração
+  individual do Ars Magica é para pergaminhos e livros.
+- `receitas-das-ferramentas` libera receitas por ferramenta e resultado exatos, como as do Martelo de
+  Processamento. A ferramenta precisa estar em `ferramentas-permitidas` e na receita da bancada. A liberação
+  permite os ingredientes exigidos por essa receita e a retirada do resultado da bancada.
+
+OPs podem editar a whitelist em jogo com `/mp liberar`. Segure o item no mundo cujo grupo deseja alterar.
+O comando salva no `world-whitelist-mods.yml` e aplica a alteração na hora a todos os mundos do grupo.
+`/mp liberar receita <ID>` usa a ferramenta na mão e o ID Forge exato do resultado. O comando também inclui a
+ferramenta em `ferramentas-permitidas` se necessário. O salvamento pode reformatar o YAML e remover comentários
+internos. Se houver mudanças de regras no disco, use `/mp recarregar` antes de registrar novas permissões.
+
+Essas listas permitem o uso direto e o manuseio dos itens. Blocos, entidades, dispensadores, comandos
+e canais Forge continuam seguindo `mods-permitidos`. Habilidades acionadas apenas por um pacote de mod
+dependem de uma integração que identifique a ação no servidor. A verificação de blocos afetados depende de o
+servidor emitir os eventos correspondentes, inclusive para ferramentas que mineram em área.
+
+#### Ações Forge, comandos e habilidades
+
+Em mundos com whitelist, o MirrorProgress verifica automaticamente os canais de mods registrados no Forge.
+Pacotes do jogador em canais de mods fora da lista são bloqueados antes de chegar ao mod. Isso cobre atalhos,
+interfaces e pedidos de sincronização que usam esses canais. Canais de mod sem dono identificado também
+são bloqueados. Os canais internos do Minecraft e do Forge usados na conexão continuam disponíveis.
+O campo `canais-de-acoes` da versão 1.2.0 pode permanecer no YAML. Agora a regra abrange o canal inteiro.
+
+O plugin também verifica comandos Forge de jogadores, interações e ataques contra entidades de mods e projéteis
+de mods disparados pelo jogador quando o Bukkit expõe a ação. Impactos usam o mundo atingido, inclusive se
+o atirador já tiver mudado de mundo. O evento de pré-conjuração do Ars Magica recebe
+a mesma regra, preservando mana, habilidades aprendidas e os perfis. A permissão `mirrorprogress.mods.ignorar`
+vale para esses caminhos.
+
+Poderes passivos e efeitos já aplicados, rituais automáticos e ações internas que não passam por um evento ou
+canal identificável dependem de integração com o mod. Máquinas já instaladas continuam executando seus ticks.
+
 ## 💬 Comandos (staff)
 
 `/mirrorprogress` ou `/mp` — permissão `mirrorprogress.admin` (OP).
@@ -128,12 +218,17 @@ console diz qual id tirar da lista.
 | `/mp diagnostico <jogador> [testar]` | Dados de mods no jogador e quais são seguros. |
 | `/mp backups <jogador> <grupo>` | Versões antigas do perfil. |
 | `/mp restaurar <jogador> <grupo> <n>` | Volta o perfil para o backup `n` (o atual vira backup). |
-| `/mp recarregar` | Relê `config.yml` e `mensagens.yml`. |
+| `/mp recarregar` | Relê `config.yml`, `mensagens.yml` e `world-whitelist-mods.yml`. |
+| `/mp item [jogador]` | Mostra o ID Forge do item na mão e a chave da magia ativa, quando disponível. |
+| `/mp liberar item` | Adiciona o item na mão a `ferramentas-permitidas` no grupo atual. |
+| `/mp liberar magia` | Adiciona o item mágico na mão ou a magia ativa do Ars Magica 2 a `magias-permitidas`. |
+| `/mp liberar receita <ID Forge do resultado>` | Libera o resultado na bancada quando a receita usa a ferramenta na mão. |
 
 ## 📁 Arquivos
 
 | Onde | O quê |
 |---|---|
+| `world-whitelist-mods.yml` | Whitelist de mods, ferramentas e magias por grupo de mundos. |
 | `perfis/<grupo>/<uuid>.yml` | O progresso guardado de cada jogador em cada grupo (dá para abrir e ler). |
 | `backups/<grupo>/<uuid>/` | As versões anteriores (as terminadas em `-atual` são do progresso que estava em uso). |
 | `logs/trocas-AAAA-MM.log` | Uma linha por troca: quem, de onde, para onde, quantos itens. |

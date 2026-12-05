@@ -10,7 +10,7 @@ loadbefore: [Multiverse-Core, HoshiekyBlock]
 commands:
   mirrorprogress:
     description: Administração do MirrorProgress.
-    usage: "/<command> [status|info|ver|diagnostico|backups|restaurar|recarregar]"
+    usage: "/<command> [status|info|item|liberar|ver|diagnostico|backups|restaurar|recarregar]"
     aliases: [mp, mprogress]
 
 permissions:
@@ -19,4 +19,7 @@ permissions:
     default: op
   mirrorprogress.bloqueios.ignorar:
     description: Usar os blocos e itens de "bloqueios" mesmo nos grupos onde são bloqueados.
+    default: false
+  mirrorprogress.mods.ignorar:
+    description: Ignorar a whitelist de mods por mundo, incluindo itens, entidades, comandos e canais Forge.
     default: false
