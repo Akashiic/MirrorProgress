@@ -99,6 +99,7 @@ public final class AdminCommand implements TabExecutor {
         if (plugin.modWhitelist().startupError() != null) {
             line(s, "&c" + plugin.modWhitelist().startupError());
         }
+        line(s, "&7Whitelist de mods &8· &f" + plugin.modWhitelist().mode());
         plugin.modWhitelist().forEachGroup((group, allowed) -> {
             line(s, "&7Mods permitidos em &b" + group.displayName() + " &8(" + group.id() + ")&7: &f"
                 + String.join(", ", allowed.mods()) + " &8[" + String.join(", ", group.patterns()) + "]");

@@ -1,6 +1,7 @@
 package com.akashic.mirrorprogress.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -13,6 +14,21 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
 class ModWhitelistTest {
+
+    @Test
+    void legacyConfigurationsDefaultToLightModeAndModeParticipatesInPolicyComparison() throws Exception {
+        var light = ModWhitelist.read(yaml("grupos: {plots: {mundos: [world]}}"));
+        var strict = ModWhitelist.read(yaml("restricao-absoluta: true\ngrupos: {plots: {mundos: [world]}}"));
+        var silent = ModWhitelist.read(yaml("avisos-de-bloqueio: false\ngrupos: {plots: {mundos: [world]}}"));
+        assertFalse(light.absolute());
+        assertTrue(light.blockNotices());
+        assertTrue(strict.absolute());
+        assertFalse(silent.blockNotices());
+        assertFalse(light.samePolicy(strict));
+        assertFalse(light.samePolicy(silent));
+        assertTrue(ModWhitelist.emergencyVanillaOnly().absolute());
+        assertThrows(IllegalArgumentException.class, () -> ModWhitelist.read(yaml("restricao-absoluta: 'true'\ngrupos: {}")));
+    }
 
     @Test
     void commandsAppendInTheResolvedGroupAndInTheRequiredLists() throws Exception {

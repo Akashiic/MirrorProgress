@@ -123,6 +123,8 @@ compartilham a mesma lista de mods permitidos. Os grupos da whitelist são indep
 Use os nomes dos mundos no Bukkit/Multiverse e os modids que aparecem antes de `:` no registro do Forge.
 
 ```yaml
+restricao-absoluta: false
+avisos-de-bloqueio: true
 grupos:
   plots:
     nome: "Plots"
@@ -148,22 +150,28 @@ Em caso de empate entre curingas, vale o primeiro grupo no arquivo. Maiúsculas 
 `minecraft` é incluído automaticamente. `mods-permitidos` libera mods inteiros e pode ser omitido.
 Mundos que não correspondem a nenhum grupo ficam livres. Use `"*"` em um grupo para aplicar uma regra geral.
 
-`/mp status` mostra as listas de cada grupo. O console avisa sobre modids e itens que o Forge não reconhece.
+`/mp status` mostra o modo ativo e as listas de cada grupo. O console avisa sobre modids e itens que o Forge não reconhece.
 Um erro ao recarregar mantém as listas anteriores. O MirrorProgress rejeita chaves YAML repetidas.
 Se o arquivo estiver inválido ou faltar durante uma reinicialização, o plugin recupera a última versão
 válida. Quando a recuperação falha, entra em contingência vanilla em todos os mundos até a correção.
 Se a leitura do registro Forge falhar na inicialização, as ações que exigem identificar itens e blocos ficam
 bloqueadas nos mundos da política em vigor.
 
-Ao atualizar da versão 1.1.0, o plugin cria `world-whitelist-mods.yml` a partir de `mods-por-mundo.yml` se o novo
-arquivo ainda não existir. A migração cria um grupo por mundo configurado e preserva o arquivo antigo como referência.
+O MirrorProgress adiciona opções ausentes a `config.yml`, `mensagens.yml` e `world-whitelist-mods.yml` na
+inicialização e ao executar `/mp recarregar`. Valores personalizados, grupos, listas e mapas de bloqueios são
+preservados. Uma cópia `*.pre-atualizacao` guarda o arquivo anterior quando a configuração precisa ser gravada.
+Desde a versão 1.1.0, `mods-por-mundo.yml` pode ser migrado se `world-whitelist-mods.yml` nunca tiver sido criado.
 
-A whitelist verifica uso e colocação, quebra de blocos, ataques, consumo, coleta do chão, operações de
-inventário, receitas da bancada e a ejeção por dispensadores quando o Crucible publica o evento correspondente.
-Os itens que o jogador já possui permanecem disponíveis para descarte. Para manutenção, a permissão
-`mirrorprogress.mods.ignorar` libera as ações da whitelist para quem a receber. A permissão vem desativada
-por padrão, inclusive para operadores. Os bloqueios de
-armazenamento compartilhado em `config.yml` continuam a valer.
+| `restricao-absoluta` | Comportamento nos mundos da whitelist |
+|---|---|
+| `false` (padrão) | Restringe uso de itens e blocos, colocação, quebra, ataques com itens bloqueados, disparos e conjurações identificados. Inventário, coleta, bancada, dispensadores, comandos e canais Forge seguem o comportamento do servidor e dos mods. |
+| `true` | Aplica também a restrição por dono em entidades-alvo, coleta, inventário, receitas, dispensadores, comandos e canais Forge. |
+
+`avisos-de-bloqueio: false` desativa os avisos da whitelist. Com os avisos ativos, uma nova mensagem só pode
+aparecer depois de cinco segundos sem outra tentativa de ação bloqueada. Operações comuns de inventário,
+coleta automática e pacotes barrados pelo modo absoluto são silenciosos. `avisos.onde` continua escolhendo
+entre actionbar e chat. A permissão `mirrorprogress.mods.ignorar` funciona nos dois modos e vem desativada
+por padrão, inclusive para OPs. Os bloqueios de armazenamento compartilhado em `config.yml` continuam a valer.
 
 #### Ferramentas e magias individuais
 
@@ -174,7 +182,7 @@ armazenamento compartilhado em `config.yml` continuam a valer.
   magia do Ars Magica, segure o pergaminho ou selecione a magia no livro e copie a **Chave da magia ativa** de
   `/mp item`. Cada combinação de formas, componentes e modificadores tem sua própria chave. A integração
   individual do Ars Magica é para pergaminhos e livros.
-- `receitas-das-ferramentas` libera receitas por ferramenta e resultado exatos, como as do Martelo de
+- No modo absoluto, `receitas-das-ferramentas` libera receitas por ferramenta e resultado exatos, como as do Martelo de
   Processamento. A ferramenta precisa estar em `ferramentas-permitidas` e na receita da bancada. A liberação
   permite os ingredientes exigidos por essa receita e a retirada do resultado da bancada.
 
@@ -184,24 +192,22 @@ O comando salva no `world-whitelist-mods.yml` e aplica a alteração na hora a t
 ferramenta em `ferramentas-permitidas` se necessário. O salvamento pode reformatar o YAML e remover comentários
 internos. Se houver mudanças de regras no disco, use `/mp recarregar` antes de registrar novas permissões.
 
-Essas listas permitem o uso direto e o manuseio dos itens. Blocos, entidades, dispensadores, comandos
-e canais Forge continuam seguindo `mods-permitidos`. Habilidades acionadas apenas por um pacote de mod
-dependem de uma integração que identifique a ação no servidor. A verificação de blocos afetados depende de o
-servidor emitir os eventos correspondentes, inclusive para ferramentas que mineram em área.
+Essas listas permitem o uso direto dos itens e da magia identificada. A verificação de blocos afetados depende
+de o servidor emitir os eventos correspondentes, inclusive para ferramentas que mineram em área.
 
 #### Ações Forge, comandos e habilidades
 
-Em mundos com whitelist, o MirrorProgress verifica automaticamente os canais de mods registrados no Forge.
+No modo absoluto, o MirrorProgress verifica automaticamente os canais de mods registrados no Forge.
 Pacotes do jogador em canais de mods fora da lista são bloqueados antes de chegar ao mod. Isso cobre atalhos,
 interfaces e pedidos de sincronização que usam esses canais. Canais de mod sem dono identificado também
 são bloqueados. Os canais internos do Minecraft e do Forge usados na conexão continuam disponíveis.
 O campo `canais-de-acoes` da versão 1.2.0 pode permanecer no YAML. Agora a regra abrange o canal inteiro.
 
-O plugin também verifica comandos Forge de jogadores, interações e ataques contra entidades de mods e projéteis
-de mods disparados pelo jogador quando o Bukkit expõe a ação. Impactos usam o mundo atingido, inclusive se
-o atirador já tiver mudado de mundo. O evento de pré-conjuração do Ars Magica recebe
-a mesma regra, preservando mana, habilidades aprendidas e os perfis. A permissão `mirrorprogress.mods.ignorar`
-vale para esses caminhos.
+Os dois modos verificam disparos e impactos de projéteis de mods quando o Bukkit identifica o projétil e o
+jogador que disparou. Impactos usam o mundo atingido, inclusive se o atirador já tiver mudado de mundo.
+O evento de pré-conjuração do Ars Magica também é verificado, preservando mana, habilidades aprendidas e perfis.
+No modo leve, ações executadas exclusivamente por pacotes próprios precisam expor um evento ou ter integração
+específica. O MirrorProgress mantém o tráfego de mods de inventário, mapa e anticheat nesse modo.
 
 Poderes passivos e efeitos já aplicados, rituais automáticos e ações internas que não passam por um evento ou
 canal identificável dependem de integração com o mod. Máquinas já instaladas continuam executando seus ticks.
