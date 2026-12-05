@@ -5,6 +5,7 @@ import com.akashic.mirrorprogress.command.ReadOnlyView;
 import com.akashic.mirrorprogress.config.Messages;
 import com.akashic.mirrorprogress.config.Settings;
 import com.akashic.mirrorprogress.config.YamlDefaults;
+import com.akashic.mirrorprogress.crafts.GroupCrafts;
 import com.akashic.mirrorprogress.group.WorldGroup;
 import com.akashic.mirrorprogress.guard.ModWhitelistGuard;
 import com.akashic.mirrorprogress.listener.PlayerListener;
@@ -50,11 +51,13 @@ public final class MirrorProgressPlugin extends JavaPlugin {
     private final com.akashic.mirrorprogress.guard.SharedStorageGuard guard =
         new com.akashic.mirrorprogress.guard.SharedStorageGuard(this);
     private final ModWhitelistGuard modWhitelist = new ModWhitelistGuard(this);
+    private final GroupCrafts crafts = new GroupCrafts(this);
     private BukkitTask watchdog;
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        YamlDefaults.moveOldCopies(getDataFolder().toPath(), getLogger());
         updateYamlDefaults();
         messages = new Messages(this);
         settings = loadSettings();
@@ -87,6 +90,7 @@ public final class MirrorProgressPlugin extends JavaPlugin {
         rebuildGuard();
         modWhitelist.start();
         getServer().getPluginManager().registerEvents(modWhitelist, this);
+        crafts.start();
         PluginCommand command = getCommand("mirrorprogress");
         if (command != null) {
             AdminCommand admin = new AdminCommand(this);
@@ -106,6 +110,7 @@ public final class MirrorProgressPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        crafts.stop();
         modWhitelist.stop();
         if (watchdog != null) {
             watchdog.cancel();
@@ -144,6 +149,7 @@ public final class MirrorProgressPlugin extends JavaPlugin {
             }
         }
         rebuildGuard();
+        crafts.reload();
         startWatchdog();
         if (engine != null) {
             for (Player player : Bukkit.getOnlinePlayers()) {
@@ -185,7 +191,8 @@ public final class MirrorProgressPlugin extends JavaPlugin {
     public void reportDefaults(String file, YamlDefaults.Update update) {
         if (update.written()) {
             getLogger().info(file + ": opções novas adicionadas com a explicação de cada uma (" + String.join(", ",
-                update.added()) + "). A versão anterior ficou em " + file + ".pre-atualizacao.");
+                update.added()) + "). A versão anterior ficou em " + YamlDefaults.BACKUP_FOLDER + "/" + file
+                + ".pre-atualizacao.");
         } else if (update.skipped()) {
             getLogger().warning(file + ": opções novas disponíveis (" + String.join(", ", update.added()) + "). O"
                 + " arquivo ficou como está para não perder comentários; até lá valem os padrões do plugin.");
@@ -221,6 +228,10 @@ public final class MirrorProgressPlugin extends JavaPlugin {
 
     public ModWhitelistGuard modWhitelist() {
         return modWhitelist;
+    }
+
+    public GroupCrafts crafts() {
+        return crafts;
     }
 
     private void startWatchdog() {

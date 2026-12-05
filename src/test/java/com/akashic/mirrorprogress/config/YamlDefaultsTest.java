@@ -45,7 +45,7 @@ class YamlDefaultsTest {
         assertTrue(migrated.startsWith(original));
         assertTrue(migrated.contains("# true (absoluta): também filtra"), migrated);
         assertTrue(migrated.contains("\nrestricao-absoluta: false\n"), migrated);
-        assertEquals(original, Files.readString(data.resolve(file.getFileName() + ".pre-atualizacao")));
+        assertEquals(original, Files.readString(data.resolve("backups/configuracao").resolve(file.getFileName() + ".pre-atualizacao")));
 
         var again = YamlDefaults.update(file, bundled(ModWhitelist.FILE_NAME), Set.of("grupos"), ModWhitelist::read);
         assertFalse(again.written());
@@ -136,7 +136,29 @@ class YamlDefaultsTest {
         assertEquals(List.of("avisos.nova-opcao"), update.added());
         assertEquals(flow, Files.readString(file));
         assertEquals("chat", update.config().getConfigurationSection("avisos").getString("onde"));
-        assertFalse(Files.exists(data.resolve("config.yml.pre-atualizacao")));
+        assertFalse(Files.exists(data.resolve("backups/configuracao/config.yml.pre-atualizacao")));
+    }
+
+    @Test
+    void oldCopiesMoveIntoTheBackupFolderKeepingTheNewer() throws Exception {
+        Files.writeString(data.resolve("config.yml.pre-atualizacao"), "velho");
+        Files.writeString(data.resolve(ModWhitelist.LAST_GOOD_FILE_NAME), "grupos: {}\n");
+        Files.writeString(data.resolve("world-whitelist-mods.yml.pre-edicao"), "antigo");
+        Path backups = YamlDefaults.backupFolder(data);
+        Files.createDirectories(backups);
+        Files.writeString(backups.resolve("world-whitelist-mods.yml.pre-edicao"), "novo");
+        Files.setLastModifiedTime(data.resolve("world-whitelist-mods.yml.pre-edicao"),
+            java.nio.file.attribute.FileTime.fromMillis(1_000));
+        Files.writeString(data.resolve("config.yml"), "fica: true\n");
+
+        YamlDefaults.moveOldCopies(data, java.util.logging.Logger.getAnonymousLogger());
+        assertEquals("velho", Files.readString(backups.resolve("config.yml.pre-atualizacao")));
+        assertEquals("grupos: {}\n", Files.readString(backups.resolve(ModWhitelist.LAST_GOOD_FILE_NAME)));
+        assertEquals("novo", Files.readString(backups.resolve("world-whitelist-mods.yml.pre-edicao")));
+        try (var left = Files.list(data)) {
+            assertEquals(List.of("backups", "config.yml"),
+                left.map(path -> path.getFileName().toString()).sorted().toList());
+        }
     }
 
     @Test
@@ -147,7 +169,7 @@ class YamlDefaultsTest {
         assertThrows(IllegalArgumentException.class, () -> YamlDefaults.update(file,
             "restricao-absoluta: false\ngrupos: {}", Set.of("grupos"), ModWhitelist::read));
         assertEquals(invalid, Files.readString(file));
-        assertFalse(Files.exists(data.resolve(file.getFileName() + ".pre-atualizacao")));
+        assertFalse(Files.exists(data.resolve("backups/configuracao").resolve(file.getFileName() + ".pre-atualizacao")));
     }
 
     // ----------------------------------------------------------------------------------------------------------

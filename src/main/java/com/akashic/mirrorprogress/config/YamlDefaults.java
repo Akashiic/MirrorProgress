@@ -40,7 +40,51 @@ public final class YamlDefaults {
         }
     }
 
+    /** Where copies of the configuration files go, relative to the plugin's folder. */
+    public static final String BACKUP_FOLDER = "backups/configuracao";
+
     private YamlDefaults() {
+    }
+
+    /** The folder for copies of the configuration files that live in {@code dataFolder}. */
+    public static Path backupFolder(Path dataFolder) {
+        return dataFolder.resolve(BACKUP_FOLDER);
+    }
+
+    /**
+     * Before 1.6.3 the copies sat next to the files; they move to {@link #BACKUP_FOLDER}. When both places have one,
+     * the newer stays.
+     */
+    public static void moveOldCopies(Path dataFolder, java.util.logging.Logger logger) {
+        List<Path> old = new ArrayList<>();
+        try (var stream = Files.newDirectoryStream(dataFolder, entry -> {
+            String name = entry.getFileName().toString();
+            return Files.isRegularFile(entry) && (name.endsWith(".pre-atualizacao") || name.endsWith(".pre-edicao")
+                || name.equals(ModWhitelist.LAST_GOOD_FILE_NAME));
+        })) {
+            stream.forEach(old::add);
+        } catch (IOException e) {
+            return;
+        }
+        Path target = backupFolder(dataFolder);
+        for (Path file : old) {
+            try {
+                Files.createDirectories(target);
+                Path destination = target.resolve(file.getFileName());
+                if (Files.notExists(destination)
+                    || Files.getLastModifiedTime(file).compareTo(Files.getLastModifiedTime(destination)) > 0) {
+                    Files.move(file, destination, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                } else {
+                    Files.delete(file);
+                }
+            } catch (IOException e) {
+                logger.warning("Não foi possível mover " + file.getFileName() + " para " + BACKUP_FOLDER + ": "
+                    + e.getMessage());
+            }
+        }
+        if (!old.isEmpty()) {
+            logger.info(old.size() + " cópia(s) de configuração movida(s) para " + BACKUP_FOLDER + "/.");
+        }
     }
 
     public static Update update(JavaPlugin plugin, String name, Set<String> excluded, Consumer<YamlConfiguration> validate)
@@ -84,7 +128,7 @@ public final class YamlDefaults {
         if (!original.equals(Files.readString(file, StandardCharsets.UTF_8))) {
             throw new IOException("o arquivo mudou durante a atualização automática");
         }
-        AtomicFiles.write(file.resolveSibling(file.getFileName() + ".pre-atualizacao"),
+        AtomicFiles.write(backupFolder(file.getParent()).resolve(file.getFileName() + ".pre-atualizacao"),
             original.getBytes(StandardCharsets.UTF_8));
         AtomicFiles.write(file, edited.get().getBytes(StandardCharsets.UTF_8));
         return new Update(ModWhitelist.readYaml(edited.get()), List.copyOf(added), true);

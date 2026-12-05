@@ -288,7 +288,7 @@ public final class ModWhitelistGuard implements Listener {
     }
 
     private Path lastGoodFile() {
-        return plugin.getDataFolder().toPath().resolve(ModWhitelist.LAST_GOOD_FILE_NAME);
+        return YamlDefaults.backupFolder(plugin.getDataFolder().toPath()).resolve(ModWhitelist.LAST_GOOD_FILE_NAME);
     }
 
     private Path configFile() {
@@ -412,10 +412,11 @@ public final class ModWhitelistGuard implements Listener {
             if (serialized == null) {
                 // The layout is not one that can be edited in place: keep a copy with the operator's comments.
                 serialized = yaml.saveToString();
-                AtomicFiles.write(file.resolveSibling(ModWhitelist.FILE_NAME + ".pre-edicao"),
-                    original.getBytes(StandardCharsets.UTF_8));
+                AtomicFiles.write(YamlDefaults.backupFolder(plugin.getDataFolder().toPath())
+                    .resolve(ModWhitelist.FILE_NAME + ".pre-edicao"), original.getBytes(StandardCharsets.UTF_8));
                 plugin.getLogger().warning(ModWhitelist.FILE_NAME + " foi regravado sem os comentários (formato não"
-                    + " editável no lugar). A versão anterior está em " + ModWhitelist.FILE_NAME + ".pre-edicao.");
+                    + " editável no lugar). A versão anterior está em " + YamlDefaults.BACKUP_FOLDER + "/"
+                    + ModWhitelist.FILE_NAME + ".pre-edicao.");
             }
             edited = ModWhitelist.read(ModWhitelist.readYaml(serialized));
             updated = serialized.getBytes(StandardCharsets.UTF_8);

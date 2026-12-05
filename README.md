@@ -163,7 +163,7 @@ bloqueadas nos mundos da política em vigor.
 O MirrorProgress adiciona opções ausentes a `config.yml`, `mensagens.yml` e `world-whitelist-mods.yml` na
 inicialização e ao executar `/mp recarregar`. Cada opção nova entra ao lado das suas vizinhas, com o comentário que
 a explica no arquivo do plugin; valores personalizados, grupos, listas, mapas de bloqueios e **todos os comentários**
-são preservados. Uma cópia `*.pre-atualizacao` guarda o arquivo anterior. Se o arquivo usa um formato que não dá para
+são preservados. Uma cópia `*.pre-atualizacao` em `backups/configuracao/` guarda o arquivo anterior. Se o arquivo usa um formato que não dá para
 editar no lugar (YAML em linha, como `{a: 1}`), ele fica como está, o console lista as opções novas e valem os
 padrões do plugin.
 Quem atualiza de uma versão antiga recebe `restricao-absoluta: false` (o padrão desde a 1.5) e um aviso no console:
@@ -228,6 +228,22 @@ específica. O MirrorProgress mantém o tráfego de mods de inventário, mapa e 
 
 Poderes passivos e efeitos já aplicados, rituais automáticos e ações internas que não passam por um evento ou
 canal identificável dependem de integração com o mod. Máquinas já instaladas continuam executando seus ticks.
+
+## 🛠️ Crafts por grupo de mundos (CraftTweaker)
+
+A pasta `plugins/MirrorProgress/crafts/` tem uma pasta por grupo do `config.yml` (ex.: `crafts/skyblock/`), com
+scripts `.zs` do CraftTweaker. Eles valem **só nos mundos daquele grupo**, com prioridade máxima. Os mundos sem pasta
+usam as receitas normais de `scripts/`.
+
+- Depois que o CraftTweaker carrega os `scripts/` do servidor, o MirrorProgress parte dessas receitas e aplica os
+  scripts de cada grupo numa cópia: tirar um craft (`recipes.remove`), trocar, criar outro, mudar a fornalha.
+- Nos mundos do grupo, essa cópia substitui as receitas do servidor na bancada dos jogadores e enquanto o servidor
+  processa esses mundos (fornalhas, máquinas que craftam sozinhas). Ao sair do grupo, valem as normais.
+- Vale por grupo: bancada (`recipes.*`) e fornalha (`furnace.*`). Outros comandos (ModTweaker, oreDict,
+  combustível...) são desfeitos na hora, com aviso, para não mudar o servidor inteiro; as transformações de
+  ingrediente (`.reuse()`...) não valem por grupo. O NEI continua mostrando as receitas normais.
+- `/mp recarregar` ou `/mt reload` relê os scripts. O `/mp` mostra quantas receitas cada grupo muda e os avisos.
+- `crafts/_exemplo/skyblock.zs` traz um exemplo comentado: renomeie a pasta para o nome do grupo para ativar.
 
 ## 💬 Comandos (staff)
 

@@ -172,9 +172,17 @@ public final class AdminCommand implements TabExecutor {
         plugin.modWhitelist().forEachGroup((group, allowed) -> rules.add(new StatusPage.Rule(group.id(),
             group.displayName(), group.patterns(), allowed.mods(), allowed.tools(), allowed.spells(), allowed.recipes(),
             allowed.breakModBlocks())));
+        List<StatusPage.Craft> crafts = new ArrayList<>();
+        plugin.crafts().overlays().values().forEach(overlay -> crafts.add(new StatusPage.Craft(
+            settings == null || settings.groups.byId(overlay.group()) == null ? overlay.group()
+                : settings.groups.byId(overlay.group()).displayName(), overlay.files(), overlay.craftingAdded(),
+            overlay.craftingRemoved(), overlay.smeltingAdded(), overlay.smeltingRemoved(), overlay.problems())));
+        if (plugin.crafts().unavailable() != null && plugin.crafts().hasGroupFolders()) {
+            alerts.add("Crafts por grupo desligados: " + plugin.crafts().unavailable() + ".");
+        }
         var status = new StatusPage.Status(plugin.getDescription().getVersion(), alerts, plugin.nms() != null,
             plugin.engine() == null ? null : plugin.engine().marker().describe(), parts, mods, groups,
-            new StatusPage.Whitelist(plugin.modWhitelist().mode(), rules, plugin.modWhitelist().abilityMods()));
+            new StatusPage.Whitelist(plugin.modWhitelist().mode(), rules, plugin.modWhitelist().abilityMods()), crafts);
         StatusPage.render(status).send(s, plugin.getLogger());
     }
 

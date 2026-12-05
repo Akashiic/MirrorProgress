@@ -1,0 +1,25 @@
+MirrorProgress ✦ Crafts por grupo de mundos
+============================================
+
+Cada pasta aqui dentro tem o nome de um grupo do config.yml (ex.: "skyblock") e guarda scripts .zs do
+CraftTweaker. Esses scripts valem SÓ nos mundos daquele grupo e têm prioridade máxima por lá. Os mundos
+sem pasta usam as receitas normais da pasta scripts/ do servidor.
+
+  crafts/
+    skyblock/
+      receitas.zs      <- vale só nos mundos do grupo "skyblock"
+
+Como funciona:
+  1. O servidor carrega os scripts/ normais.
+  2. Para cada grupo, o MirrorProgress parte das receitas do servidor e aplica os .zs do grupo por cima:
+     tirar um craft, trocar por outro, criar um novo, mudar a fornalha.
+  3. Quem está num mundo do grupo usa essas receitas (bancada, fornalha e máquinas que craftam sozinhas).
+     Ao voltar para um mundo sem pasta, valem de novo as receitas normais.
+
+Vale por grupo: receitas da bancada (recipes.*) e da fornalha (furnace.*). Outros comandos (ModTweaker,
+oreDict, combustível...) são desfeitos na hora, com aviso no console, para não mudar o servidor inteiro.
+As transformações de ingrediente (.reuse(), .giveBack()...) não valem por grupo.
+O NEI mostra as receitas normais: ele roda no computador do jogador.
+
+Depois de editar: /mp recarregar (ou /mt reload, que também recarrega os crafts dos grupos).
+Pastas que começam com "_" (como _exemplo) são ignoradas: renomeie para o nome do grupo para ativar.

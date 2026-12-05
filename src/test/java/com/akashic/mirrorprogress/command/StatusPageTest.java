@@ -33,7 +33,10 @@ class StatusPageTest {
                 Set.of("Mekanism:AtomicDisassembler", "allthemodiumlegacy:processing_hammer"),
                 Set.of("arsmagica2:spell/" + "3f9a12bc7d".repeat(6) + "ab12"),
                 Map.of("allthemodiumlegacy:processing_hammer", Set.of("allthemodiumlegacy:stripped_ancient_log")), true)),
-                Set.of("chromaticraft", "akashic_chromatic_expansion")));
+                Set.of("chromaticraft", "akashic_chromatic_expansion")),
+            List.of(new StatusPage.Craft("SkyBlock", List.of("receitas.zs", "fornalha.zs"), 3, 1, 1, 0, List.of()),
+                new StatusPage.Craft("Plots", List.of("plots.zs"), 0, 0, 0, 0,
+                    List.of("só bancada e fornalha valem por grupo; desfeito: Adding macerator recipe"))));
     }
 
     @Test

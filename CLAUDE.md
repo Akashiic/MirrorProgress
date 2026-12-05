@@ -70,6 +70,15 @@ HoshiekyBlock (`hoshieky_ilhas` world = group `skyblock`).
   the 1.7.10 client's `ascii.png`/`glyph_sizes.bin` (bold +1px, a colour code ends bold). Tooltips/clicks go through
   `player.spigot().sendMessage(BaseComponent...)` with a plain-text fallback. `StatusPageTest` dumps the pages to
   `build/chat-preview/` for a rendered preview.
+* **Crafts per group** (`crafts/`): CraftTweaker (MineTweaker 3, the owner's fork) is driven by reflection.
+  After every CraftTweaker post-reload, each `crafts/<grupo>/*.zs` runs over copies of `CraftingManager`'s list and
+  `FurnaceRecipes`' maps (`MCRecipeManager.recipes` is a non-final static, the furnace maps are swapped by field;
+  the fork queues crafting changes until `applyAdditionsAndRemovals`). The actions are cut out of CraftTweaker's own
+  list; anything but crafting/furnace actions is undone. The copies replace the server's between Forge's
+  `WorldTickEvent` START and END for worlds of that group, and in `PrepareItemCraftEvent` for players there (fail
+  closed: an error leaves no result). Untested on a live server so far.
+* Copies of config files (`*.pre-atualizacao`, `*.pre-edicao`, the whitelist's last valid copy) live in
+  `backups/configuracao/`; older versions' copies are moved there on start.
 * `grupo-inicial`: players with no marker (first login after install) are assumed to carry that group's items.
 
 ## Build and test

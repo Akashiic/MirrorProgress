@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "com.akashic"
-version = providers.gradleProperty("pluginVersion").getOrElse("1.6.2")
+version = providers.gradleProperty("pluginVersion").getOrElse("1.7.0")
 
 repositories {
     mavenCentral()

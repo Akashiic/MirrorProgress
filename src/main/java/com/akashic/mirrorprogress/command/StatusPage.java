@@ -11,7 +11,12 @@ import java.util.Set;
 final class StatusPage {
 
     record Status(String version, List<String> alerts, boolean fullNbt, String marker, List<String> parts,
-                  List<Mod> mods, List<Group> groups, Whitelist whitelist) {
+                  List<Mod> mods, List<Group> groups, Whitelist whitelist, List<Craft> crafts) {
+    }
+
+    /** One group's crafts: its scripts and how many recipes differ from the server's. */
+    record Craft(String name, List<String> files, int craftingAdded, int craftingRemoved, int smeltingAdded,
+                 int smeltingRemoved, List<String> problems) {
     }
 
     record Mod(String name, String description) {
@@ -119,12 +124,34 @@ final class StatusPage {
             }
         }
 
+        if (!status.crafts().isEmpty()) {
+            panel.section("CRAFTS POR GRUPO");
+        }
+        for (Craft craft : status.crafts()) {
+            ChatLine name = ChatLine.of("&3■ ").hover("&f&l" + craft.name(),
+                "&fScripts de crafts/\n&7" + String.join("\n&7", craft.files()));
+            ChatLine right = craft.problems().isEmpty() ? ChatLine.of("&a✔")
+                : ChatLine.of("").hover("&e⚠ " + StatusPage.plural(craft.problems().size(), "aviso", "avisos"),
+                    "&e" + String.join("\n&e", craft.problems()));
+            panel.spread(name, right);
+            panel.text(new ChatLine().add("   &7Bancada  " + diff(craft.craftingAdded(), craft.craftingRemoved())
+                + "   &7Fornalha  " + diff(craft.smeltingAdded(), craft.smeltingRemoved())), 12);
+        }
+
         panel.footer(new ChatLine()
             .run("&8[ &bAjuda &8]", "&7Clique para ver os comandos", "/mp ajuda").add("   ")
             .run("&8[ &bItem na mão &8]", "&7Clique para ver o ID Forge do item na sua mão", "/mp item")
             .add("   ")
             .suggest("&8[ &bRecarregar &8]", "&7Clique para preparar &b/mp recarregar", "/mp recarregar"));
         return panel;
+    }
+
+    /** "+2 −1" in colours, or a dash when nothing changed. */
+    private static String diff(int added, int removed) {
+        if (added == 0 && removed == 0) {
+            return "&8igual";
+        }
+        return (added > 0 ? "&a+" + added : "") + (added > 0 && removed > 0 ? " " : "") + (removed > 0 ? "&c−" + removed : "");
     }
 
     private static ChatLine exceptions(Rule rule) {
