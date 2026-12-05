@@ -12,9 +12,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -43,6 +45,7 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.entity.ExplosionPrimeEvent;
+import org.bukkit.event.entity.ItemSpawnEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.inventory.CraftItemEvent;
@@ -128,6 +131,16 @@ public final class ModWhitelistGuard implements Listener {
     }
 
     private final Map<UUID, Notice> lastNotice = new HashMap<>();
+
+    /** A mod block broken this tick under quebrar-blocos-de-mods: its drops are checked as they spawn. */
+    private record BrokenBlock(World world, int x, int y, int z, Rule rule) {
+        boolean around(org.bukkit.Location at) {
+            return at.getWorld() == world && Math.abs(at.getX() - (x + 0.5)) <= 1.5
+                && Math.abs(at.getY() - (y + 0.5)) <= 1.5 && Math.abs(at.getZ() - (z + 0.5)) <= 1.5;
+        }
+    }
+
+    private final List<BrokenBlock> brokenThisTick = new ArrayList<>();
     private Policy policy;
     private ForgeAbilityHooks abilities;
     private BukkitTask channelWatch;
@@ -167,6 +180,7 @@ public final class ModWhitelistGuard implements Listener {
             abilities = null;
         }
         lastNotice.clear();
+        brokenThisTick.clear();
     }
 
     /** A failed reload leaves the entire last working policy active. */
@@ -545,6 +559,9 @@ public final class ModWhitelistGuard implements Listener {
             return;
         }
         String mod = rule.block(event.getClickedBlock());
+        if (mod != null && event.getAction() == Action.LEFT_CLICK_BLOCK && rule.allowed().breakModBlocks()) {
+            mod = null; // Punching starts the digging that quebrar-blocos-de-mods allows.
+        }
         if (mod == null && !physical) {
             ItemStack used = event.getItem();
             mod = deniedItem(rule, used == null ? player.getItemInHand() : used);
@@ -588,9 +605,34 @@ public final class ModWhitelistGuard implements Listener {
     public void onBreak(BlockBreakEvent event) {
         Player player = event.getPlayer();
         Rule rule = rule(player, event.getBlock().getWorld());
-        if (rule != null) {
-            String mod = rule.block(event.getBlock());
-            deny(player, event, mod != null ? mod : deniedItem(rule, player.getItemInHand()));
+        if (rule == null) {
+            return;
+        }
+        Block block = event.getBlock();
+        String mod = rule.block(block);
+        String tool = deniedItem(rule, player.getItemInHand());
+        if (mod != null && tool == null && rule.allowed().breakModBlocks()) {
+            if (brokenThisTick.isEmpty()) {
+                plugin.getServer().getScheduler().runTask(plugin, brokenThisTick::clear);
+            }
+            brokenThisTick.add(new BrokenBlock(block.getWorld(), block.getX(), block.getY(), block.getZ(), rule));
+            return;
+        }
+        deny(player, event, mod != null ? mod : tool);
+    }
+
+    /** What a mod block broken under quebrar-blocos-de-mods drops (contents included) only stays if allowed. */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onDrop(ItemSpawnEvent event) {
+        if (brokenThisTick.isEmpty()) {
+            return;
+        }
+        for (BrokenBlock broken : brokenThisTick) {
+            if (broken.around(event.getLocation())
+                && deniedItem(broken.rule(), event.getEntity().getItemStack()) != null) {
+                event.setCancelled(true);
+                return;
+            }
         }
     }
 

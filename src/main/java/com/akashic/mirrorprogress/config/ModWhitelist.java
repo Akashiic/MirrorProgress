@@ -32,7 +32,12 @@ import org.yaml.snakeyaml.nodes.Tag;
 public record ModWhitelist(GroupResolver groups, Map<String, Allowances> allowedByGroup, boolean absolute,
                            boolean blockNotices) {
 
-    public record Allowances(Set<String> mods, Set<String> tools, Set<String> spells, Map<String, Set<String>> recipes) {
+    /**
+     * @param breakModBlocks whether blocks of mods outside the list can be broken; what they drop that the group
+     *                       does not allow is removed instead of reaching the ground
+     */
+    public record Allowances(Set<String> mods, Set<String> tools, Set<String> spells, Map<String, Set<String>> recipes,
+                             boolean breakModBlocks) {
     }
 
     public enum GrantKind { ITEM, SPELL, RECIPE }
@@ -42,6 +47,7 @@ public record ModWhitelist(GroupResolver groups, Map<String, Allowances> allowed
     private static final String RECIPES = "receitas-das-ferramentas";
     public static final String ABSOLUTE = "restricao-absoluta";
     private static final String NOTICES = "avisos-de-bloqueio";
+    private static final String BREAK = "quebrar-blocos-de-mods";
 
     public static final String FILE_NAME = "world-whitelist-mods.yml";
     public static final String LEGACY_FILE_NAME = "mods-por-mundo.yml";
@@ -53,7 +59,8 @@ public record ModWhitelist(GroupResolver groups, Map<String, Allowances> allowed
         "arsmagica2:arcane_spellbook",
         "arsmagica2:spellStaffNovice", "arsmagica2:spellStaffJourneyman", "arsmagica2:spellStaffMaster",
         "arsmagica2:magitechStaff");
-    private static final Set<String> GROUP_KEYS = Set.of("nome", "mundos", "mods-permitidos", TOOLS, SPELLS, RECIPES);
+    private static final Set<String> GROUP_KEYS = Set.of("nome", "mundos", "mods-permitidos", TOOLS, SPELLS, RECIPES,
+        BREAK);
     private static final Set<String> FILE_KEYS = Set.of("grupos", "canais-de-acoes", ABSOLUTE, NOTICES);
 
     public static YamlConfiguration readYaml(String content) throws InvalidConfigurationException {
@@ -114,7 +121,7 @@ public record ModWhitelist(GroupResolver groups, Map<String, Allowances> allowed
     public static ModWhitelist emergencyVanillaOnly() {
         var fallback = new WorldGroup("contingencia", "Contingência", List.of("*"));
         return new ModWhitelist(new GroupResolver(List.of(fallback)),
-            Map.of(fallback.id(), new Allowances(Set.of("minecraft"), Set.of(), Set.of(), Map.of())), true, true);
+            Map.of(fallback.id(), new Allowances(Set.of("minecraft"), Set.of(), Set.of(), Map.of(), false)), true, true);
     }
 
     public static ModWhitelist read(ConfigurationSection yaml) {
@@ -154,7 +161,7 @@ public record ModWhitelist(GroupResolver groups, Map<String, Allowances> allowed
             }
             var tools = readItems(group, id, TOOLS);
             allowedByGroup.put(id, new Allowances(Collections.unmodifiableSet(allowed), tools,
-                readItems(group, id, SPELLS), readRecipes(group, id, tools)));
+                readItems(group, id, SPELLS), readRecipes(group, id, tools), readGroupFlag(group, id, BREAK, true)));
         }
         // A 1.2.0 file may still contain selectors. The whole channel is now covered automatically.
         if (yaml.contains("canais-de-acoes") && !yaml.isConfigurationSection("canais-de-acoes")) {
@@ -162,6 +169,13 @@ public record ModWhitelist(GroupResolver groups, Map<String, Allowances> allowed
         }
         return new ModWhitelist(new GroupResolver(groups), Collections.unmodifiableMap(allowedByGroup),
             readFlag(yaml, ABSOLUTE, false), readFlag(yaml, NOTICES, true));
+    }
+
+    private static boolean readGroupFlag(ConfigurationSection group, String id, String key, boolean fallback) {
+        if (group.get(key, fallback) instanceof Boolean value) {
+            return value;
+        }
+        throw new IllegalArgumentException("'" + key + "' precisa ser true ou false no grupo '" + id + "'");
     }
 
     private static boolean readFlag(ConfigurationSection yaml, String key, boolean fallback) {

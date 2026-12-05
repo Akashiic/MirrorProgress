@@ -20,6 +20,7 @@
 #     receitas-das-ferramentas:
 #       - ferramenta: "allthemodiumlegacy:processing_hammer"
 #         resultados: ["allthemodiumlegacy:stripped_ancient_log"]
+#     quebrar-blocos-de-mods: true # Quebra blocos de outros mods; o que cair deles e não for permitido some.
 
 # false (leve): bloqueia as ações no mundo: usar, colocar, quebrar, atacar, atirar, consumir, baldes e dispensers.
 # true (absoluta): também filtra inventário, coleta, receitas, entidades, comandos e canais Forge dos mods.

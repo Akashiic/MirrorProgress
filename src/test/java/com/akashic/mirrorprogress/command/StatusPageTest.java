@@ -32,7 +32,7 @@ class StatusPageTest {
                 List.of("akashic/plotworld", "akashic/plots_*"), new LinkedHashSet<>(List.of("minecraft", "chisel")),
                 Set.of("Mekanism:AtomicDisassembler", "allthemodiumlegacy:processing_hammer"),
                 Set.of("arsmagica2:spell/" + "3f9a12bc7d".repeat(6) + "ab12"),
-                Map.of("allthemodiumlegacy:processing_hammer", Set.of("allthemodiumlegacy:stripped_ancient_log"))))));
+                Map.of("allthemodiumlegacy:processing_hammer", Set.of("allthemodiumlegacy:stripped_ancient_log")), true))));
     }
 
     @Test

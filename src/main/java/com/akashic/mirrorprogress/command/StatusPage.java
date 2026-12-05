@@ -24,7 +24,7 @@ final class StatusPage {
     }
 
     record Rule(String id, String name, List<String> worlds, Set<String> mods, Set<String> tools, Set<String> spells,
-                Map<String, Set<String>> recipes) {
+                Map<String, Set<String>> recipes, boolean breakModBlocks) {
     }
 
     private StatusPage() {
@@ -106,6 +106,11 @@ final class StatusPage {
             mods.remove("minecraft");
             panel.text(new ChatLine().add("   &7Mods  ")
                 .add(mods.isEmpty() ? "&8só Minecraft" : "&f" + String.join("&8, &f", mods)), 12);
+            panel.text(new ChatLine().add("   &7Quebrar  ").append(rule.breakModBlocks()
+                ? ChatLine.of("").hover("&fblocos de outros mods", "&7Blocos de mods fora da lista podem ser quebrados.\n"
+                    + "&7O que cair deles e não for permitido some.\n&8quebrar-blocos-de-mods: true")
+                : ChatLine.of("").hover("&8só os permitidos", "&7Blocos de mods fora da lista não quebram.\n"
+                    + "&8quebrar-blocos-de-mods: false")), 12);
             ChatLine exceptions = exceptions(rule);
             if (exceptions != null) {
                 panel.text(new ChatLine().add("   &7Exceções  ").append(exceptions), 12);

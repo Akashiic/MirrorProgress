@@ -170,7 +170,8 @@ public final class AdminCommand implements TabExecutor {
         }
         List<StatusPage.Rule> rules = new ArrayList<>();
         plugin.modWhitelist().forEachGroup((group, allowed) -> rules.add(new StatusPage.Rule(group.id(),
-            group.displayName(), group.patterns(), allowed.mods(), allowed.tools(), allowed.spells(), allowed.recipes())));
+            group.displayName(), group.patterns(), allowed.mods(), allowed.tools(), allowed.spells(), allowed.recipes(),
+            allowed.breakModBlocks())));
         var status = new StatusPage.Status(plugin.getDescription().getVersion(), alerts, plugin.nms() != null,
             plugin.engine() == null ? null : plugin.engine().marker().describe(), parts, mods, groups,
             new StatusPage.Whitelist(plugin.modWhitelist().mode(), rules));

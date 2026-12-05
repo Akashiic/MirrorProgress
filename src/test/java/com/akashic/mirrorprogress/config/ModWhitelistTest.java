@@ -31,6 +31,22 @@ class ModWhitelistTest {
     }
 
     @Test
+    void breakingModBlocksIsAllowedByDefaultAndConfigurablePerGroup() throws Exception {
+        var config = ModWhitelist.read(yaml("""
+            grupos:
+              plots: {mundos: [plots]}
+              eventos: {mundos: [eventos], quebrar-blocos-de-mods: false}
+            """));
+        assertTrue(config.allowedByGroup().get("plots").breakModBlocks());
+        assertFalse(config.allowedByGroup().get("eventos").breakModBlocks());
+        assertFalse(ModWhitelist.emergencyVanillaOnly().allowedByGroup().values().iterator().next().breakModBlocks());
+        assertThrows(IllegalArgumentException.class, () -> ModWhitelist.read(
+            yaml("grupos: {plots: {mundos: [plots], quebrar-blocos-de-mods: 'sim'}}")));
+        var same = ModWhitelist.read(yaml("grupos: {plots: {mundos: [plots]}, eventos: {mundos: [eventos]}}"));
+        assertFalse(config.samePolicy(same));
+    }
+
+    @Test
     void commandsAppendInTheResolvedGroupAndInTheRequiredLists() throws Exception {
         var yaml = yaml("""
             grupos:

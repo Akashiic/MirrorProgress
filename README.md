@@ -148,6 +148,9 @@ grupos:
 Os nomes de mundo aceitam `*` e `?`. Nome exato tem prioridade, seguido pelo curinga mais específico.
 Em caso de empate entre curingas, vale o primeiro grupo no arquivo. Maiúsculas e minúsculas são equivalentes.
 `minecraft` é incluído automaticamente. `mods-permitidos` libera mods inteiros e pode ser omitido.
+`quebrar-blocos-de-mods` (padrão `true`) deixa quebrar blocos de mods fora da lista, nos dois modos, desde que a
+ferramenta na mão seja permitida; o que cair deles (inclusive o conteúdo de baús e máquinas) e não for permitido no
+grupo some em vez de ir para o chão. Com `false`, esses blocos não podem ser quebrados.
 Mundos que não correspondem a nenhum grupo ficam livres. Use `"*"` em um grupo para aplicar uma regra geral.
 
 `/mp status` mostra o modo ativo e as listas de cada grupo. O console avisa sobre modids e itens que o Forge não reconhece.

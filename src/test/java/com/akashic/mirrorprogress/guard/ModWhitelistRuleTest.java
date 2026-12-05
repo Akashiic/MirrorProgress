@@ -58,7 +58,7 @@ class ModWhitelistRuleTest {
     void toolRecipesRequireTheExactToolAndResult() {
         var registry = RegistryIds.Namespaces.fromSnapshot(IDS);
         String tool = "BuildCraft|Builders:templateItem";
-        var allowed = new Allowances(Set.of("minecraft"), Set.of(tool), Set.of(), Map.of(tool, Set.of("Chisel:marble")));
+        var allowed = new Allowances(Set.of("minecraft"), Set.of(tool), Set.of(), Map.of(tool, Set.of("Chisel:marble")), true);
         var rule = new ModWhitelistGuard.Rule(allowed, registry, false);
 
         assertNull(rule.craftingItem(item(7600)));
@@ -69,7 +69,7 @@ class ModWhitelistRuleTest {
     }
 
     private static ModWhitelistGuard.Rule rule(Set<String> mods, RegistryIds.Namespaces registry) {
-        return new ModWhitelistGuard.Rule(new Allowances(mods, Set.of(), Set.of(), Map.of()), registry, false);
+        return new ModWhitelistGuard.Rule(new Allowances(mods, Set.of(), Set.of(), Map.of(), true), registry, false);
     }
 
     @SuppressWarnings("deprecation")
