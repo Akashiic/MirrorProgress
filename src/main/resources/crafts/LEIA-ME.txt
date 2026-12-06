@@ -19,7 +19,9 @@ Como funciona:
 Vale por grupo: receitas da bancada (recipes.*) e da fornalha (furnace.*). Outros comandos (ModTweaker,
 oreDict, combustível...) são desfeitos na hora, com aviso no console, para não mudar o servidor inteiro.
 As transformações de ingrediente (.reuse(), .giveBack()...) não valem por grupo.
-O NEI mostra as receitas normais: ele roda no computador do jogador.
+NEI: com o CraftTweaker do servidor (fork com camadas de scripts) também nos jogadores, quem entra num mundo do
+grupo recebe só os scripts do grupo e o NEI passa a mostrar essas receitas; ao sair, volta ao normal. Para mostrar
+no NEI um item escondido pelos scripts normais, use NEI.addEntry(<item>) no script do grupo.
 
 Depois de editar: /mp recarregar (ou /mt reload, que também recarrega os crafts dos grupos).
 Pastas que começam com "_" (como _exemplo) são ignoradas: renomeie para o nome do grupo para ativar.

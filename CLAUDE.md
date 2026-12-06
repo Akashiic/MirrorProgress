@@ -76,7 +76,11 @@ HoshiekyBlock (`hoshieky_ilhas` world = group `skyblock`).
   the fork queues crafting changes until `applyAdditionsAndRemovals`). The actions are cut out of CraftTweaker's own
   list; anything but crafting/furnace actions is undone. The copies replace the server's between Forge's
   `WorldTickEvent` START and END for worlds of that group, and in `PrepareItemCraftEvent` for players there (fail
-  closed: an error leaves no result). Untested on a live server so far.
+  closed: an error leaves no result). Untested on a live server so far. NEI: `crafts/ClientLayers` sends each player
+  only their group's scripts as a layer (`MineTweakerOverlayPacket`, id 3 on CraftTweaker's channel, added to the
+  owner's fork with `ScriptOverlay`/`MTTweaker#mark/rollbackTo`); an empty layer undoes it. CraftTweaker's shared
+  `actionRemoveRecipesNoIngredients` keeps what `recipes.remove(output)` removed: a group run must restore its
+  `toRemove` (the fork now applies a fresh batch copy instead).
 * Copies of config files (`*.pre-atualizacao`, `*.pre-edicao`, the whitelist's last valid copy) live in
   `backups/configuracao/`; older versions' copies are moved there on start.
 * `grupo-inicial`: players with no marker (first login after install) are assumed to carry that group's items.

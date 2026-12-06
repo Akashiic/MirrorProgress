@@ -40,6 +40,7 @@ final class ZenScripts {
     private final Method applyQueued;
     private final List<List<?>> queues = new ArrayList<>();
     private final Object removeNoIngredients;
+    private final Field removeNoIngredientsDone;
     private final Method makeEnvironment;
     private final Method compileScripts;
     private final Method extractClassName;
@@ -64,6 +65,9 @@ final class ZenScripts {
             queues.add((List<?>) recipeManager.getField(queue).get(null));
         }
         removeNoIngredients = recipeManager.getField("actionRemoveRecipesNoIngredients").get(null);
+        // One shared action holds what the server's "recipes.remove(output)" removed; /mt reload restores exactly that.
+        removeNoIngredientsDone = removeNoIngredients.getClass().getDeclaredField("toRemove");
+        removeNoIngredientsDone.setAccessible(true);
         makeEnvironment = load("minetweaker.runtime.GlobalRegistry").getMethod("makeGlobalEnvironment", Map.class);
         Class<?> module = load("stanhebben.zenscript.ZenModule");
         compileScripts = findStatic(module, "compileScripts", 4);
@@ -115,6 +119,7 @@ final class ZenScripts {
         List<String> errors = new ArrayList<>();
         List<String> undone = new ArrayList<>();
         Object serverRecipes = managerRecipes.get(null);
+        Object serverRemoved = removeNoIngredientsDone.get(removeNoIngredients);
         List<Object> transformers = new ArrayList<>(transformerRecipes);
         int mark = actions.size();
         try {
@@ -152,6 +157,7 @@ final class ZenScripts {
                 queue.clear();
             }
             removeNoIngredients.getClass().getMethod("clearOutputs").invoke(removeNoIngredients);
+            removeNoIngredientsDone.set(removeNoIngredients, serverRemoved);
         }
         return new Run(errors, undone);
     }

@@ -242,6 +242,10 @@ usam as receitas normais de `scripts/`.
 - Vale por grupo: bancada (`recipes.*`) e fornalha (`furnace.*`). Outros comandos (ModTweaker, oreDict,
   combustível...) são desfeitos na hora, com aviso, para não mudar o servidor inteiro; as transformações de
   ingrediente (`.reuse()`...) não valem por grupo. O NEI continua mostrando as receitas normais.
+- **NEI:** com o fork do CraftTweaker que recebe camadas de scripts (`MineTweakerOverlayPacket`), cada jogador recebe
+  só os scripts do grupo onde está, aplicados por cima dos normais; ao sair, só eles são desfeitos. O NEI mostra as
+  receitas do grupo sem recarregar todos os scripts. Servidor e clientes precisam desse CraftTweaker; sem ele, as
+  receitas funcionam mas o NEI mostra as normais.
 - `/mp recarregar` ou `/mt reload` relê os scripts. O `/mp` mostra quantas receitas cada grupo muda e os avisos.
 - `crafts/_exemplo/skyblock.zs` traz um exemplo comentado: renomeie a pasta para o nome do grupo para ativar.
 

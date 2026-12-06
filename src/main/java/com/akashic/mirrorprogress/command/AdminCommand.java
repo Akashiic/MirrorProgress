@@ -177,9 +177,13 @@ public final class AdminCommand implements TabExecutor {
             settings == null || settings.groups.byId(overlay.group()) == null ? overlay.group()
                 : settings.groups.byId(overlay.group()).displayName(), overlay.files(), overlay.craftingAdded(),
             overlay.craftingRemoved(), overlay.smeltingAdded(), overlay.smeltingRemoved(),
-            plugin.crafts().furnaceUnavailable() == null ? overlay.problems() : java.util.stream.Stream.concat(
-                java.util.stream.Stream.of("fornalha por grupo desligada neste servidor (motivo no console)"),
-                overlay.problems().stream()).toList())));
+            java.util.stream.Stream.of(
+                    plugin.crafts().furnaceUnavailable() == null ? java.util.stream.Stream.<String>empty()
+                        : java.util.stream.Stream.of("fornalha por grupo desligada neste servidor (motivo no console)"),
+                    plugin.crafts().layersUnavailable() == null ? java.util.stream.Stream.<String>empty()
+                        : java.util.stream.Stream.of("o NEI dos jogadores não mostra estes crafts: atualize o CraftTweaker"),
+                    overlay.problems().stream())
+                .flatMap(stream -> stream).toList())));
         if (plugin.crafts().unavailable() != null && plugin.crafts().hasGroupFolders()) {
             alerts.add("Crafts por grupo desligados: " + plugin.crafts().unavailable() + ".");
         }

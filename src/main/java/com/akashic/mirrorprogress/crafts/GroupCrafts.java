@@ -35,7 +35,8 @@ public final class GroupCrafts implements Listener {
 
     /** One group's recipes and how they differ from the server's. */
     public record Overlay(String group, List<String> files, VanillaRecipes.Tables tables, int craftingAdded,
-                          int craftingRemoved, int smeltingAdded, int smeltingRemoved, List<String> problems) {
+                          int craftingRemoved, int smeltingAdded, int smeltingRemoved, List<String> problems,
+                          Map<String, String> sources) {
     }
 
     private final MirrorProgressPlugin plugin;
@@ -49,6 +50,8 @@ public final class GroupCrafts implements Listener {
     private boolean swapped;
     private String unavailable;
     private String furnaceUnavailable;
+    private ClientLayers layers;
+    private String layersUnavailable;
     private boolean reportedFailure;
 
     public GroupCrafts(MirrorProgressPlugin plugin) {
@@ -89,6 +92,15 @@ public final class GroupCrafts implements Listener {
             hooks.add(ForgeBus.listen(loader, bus, serverTick, event -> restoreServer()));
             hooks.add(zen.onPostReload(this::rebuild));
             plugin.getServer().getPluginManager().registerEvents(this, plugin);
+            try {
+                layers = new ClientLayers(plugin, loader, this::layerOf,
+                    group -> overlays.containsKey(group) ? overlays.get(group).sources() : Map.of());
+                plugin.getServer().getPluginManager().registerEvents(layers, plugin);
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+                layersUnavailable = "este CraftTweaker não recebe camadas de scripts (atualize o fork para o NEI"
+                    + " mostrar os crafts dos grupos)";
+                plugin.getLogger().info("Crafts por grupo: " + layersUnavailable + ".");
+            }
             if (zen.serverLoaded()) {
                 rebuild();
             }
@@ -129,6 +141,18 @@ public final class GroupCrafts implements Listener {
         return overlays;
     }
 
+    /** The group whose crafts apply where the player is, or "" for none. */
+    private String layerOf(org.bukkit.entity.Player player) {
+        var settings = plugin.settings();
+        WorldGroup group = settings == null ? null : settings.groups.groupOf(player.getWorld().getName());
+        return group != null && overlays.containsKey(group.id()) ? group.id() : "";
+    }
+
+    /** Why the clients' NEI cannot follow the groups' crafts, or null. */
+    public String layersUnavailable() {
+        return layersUnavailable;
+    }
+
     /** Why furnace recipes are not per group on this server, or null. */
     public String furnaceUnavailable() {
         return furnaceUnavailable;
@@ -167,6 +191,9 @@ public final class GroupCrafts implements Listener {
             }
             overlays = Collections.unmodifiableMap(built);
             groupOfWorld.clear();
+            if (layers != null) {
+                layers.resendAll();
+            }
         } catch (Throwable e) {
             overlays = Map.of();
             plugin.getLogger().log(Level.SEVERE, "Crafts por grupo: falha ao montar as receitas; os mundos usam as do"
@@ -201,8 +228,12 @@ public final class GroupCrafts implements Listener {
             }
         }
         List<String> names = files.stream().map(file -> file.getFileName().toString()).toList();
+        Map<String, String> sources = new LinkedHashMap<>();
+        for (Path file : files) {
+            sources.put(group + "_" + file.getFileName(), Files.readString(file, java.nio.charset.StandardCharsets.UTF_8));
+        }
         var overlay = new Overlay(group, names, tables, craftingAdded, craftingRemoved, smeltingAdded, smeltingRemoved,
-            List.copyOf(problems));
+            List.copyOf(problems), Collections.unmodifiableMap(sources));
         plugin.getLogger().info("Crafts de " + group + ": " + String.join(", ", names) + " · bancada +" + craftingAdded
             + " −" + craftingRemoved + " · fornalha +" + smeltingAdded + " −" + smeltingRemoved);
         for (String problem : problems) {
