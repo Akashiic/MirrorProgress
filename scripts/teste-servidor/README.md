@@ -63,3 +63,12 @@ node cenario-crash.js antes
 ```bash
 node cenario-crash.js depois
 ```
+
+## Cliente de verdade (NEI)
+
+O NEI só pode ser conferido num cliente real. `cliente-libs.py` baixa as bibliotecas do 1.7.10/Forge (a lista vem do
+`bin/version.json` do modpack Technic; os módulos `scala-xml`, `scala-swing` e `scala-parser-combinators` ficam em
+`org/scala-lang/modules` no Maven Central) e `cliente-real.sh` abre o modpack num Xvfb (Mesa por software, Java 8).
+Os mods do servidor precisam ter as mesmas versões do modpack, senão o FML recusa ("Mod rejections").
+O jogo pausa sem foco: `xdotool windowfocus <janela "Minecraft 1.7.10">`. No inventário, `o` liga o NEI e `r` sobre um
+item abre a receita; `logs/minetweaker.log` do cliente mostra `Applying script layer <grupo>`.

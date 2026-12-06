@@ -86,6 +86,8 @@ HoshiekyBlock (`hoshieky_ilhas` world = group `skyblock`).
   CraftTweaker's environment and event-handle classes are private: call their methods through the public
   interfaces (`IEnvironmentGlobal`, `Closeable`). Verified on the owner's TEOF server with
   `scripts/teste-servidor/cenario-crafts.js` (9/9) and `/mptest camada`/`/mptest receitas` of the test plugin.
+  NEI verified on a real TEOF 6.8 client (`scripts/teste-servidor/cliente-real.sh`): default group no recipe, skyblock
+  recipe, back again no recipe.
 * The TEOF pack runs EndlessIDs: item ids travel as 4 bytes. Bots parse only the inventory packets they need
   (`cenario-crafts.js`), and the protocol library caches the first client's packet definitions, so the probe in
   `mods-exigidos.js` must get the same `customPackets`.
