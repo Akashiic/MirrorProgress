@@ -48,6 +48,7 @@ public final class GroupCrafts implements Listener {
     private VanillaRecipes.Tables server;
     private boolean swapped;
     private String unavailable;
+    private String furnaceUnavailable;
     private boolean reportedFailure;
 
     public GroupCrafts(MirrorProgressPlugin plugin) {
@@ -73,6 +74,10 @@ public final class GroupCrafts implements Listener {
         }
         try {
             vanilla = new VanillaRecipes();
+            if (vanilla.furnaceProblem() != null) {
+                furnaceUnavailable = "fornalha por grupo desligada: " + vanilla.furnaceProblem();
+                plugin.getLogger().warning("Crafts por grupo: " + furnaceUnavailable + ". A bancada continua por grupo.");
+            }
             zen = new ZenScripts(loader);
             Object fml = Class.forName("cpw.mods.fml.common.FMLCommonHandler", true, loader).getMethod("instance").invoke(null);
             Object bus = fml.getClass().getMethod("bus").invoke(fml);
@@ -124,6 +129,11 @@ public final class GroupCrafts implements Listener {
         return overlays;
     }
 
+    /** Why furnace recipes are not per group on this server, or null. */
+    public String furnaceUnavailable() {
+        return furnaceUnavailable;
+    }
+
     /** Whether {@code crafts/} has scripts for any group. */
     public boolean hasGroupFolders() {
         return !groupFolders(folder()).isEmpty();
@@ -165,25 +175,29 @@ public final class GroupCrafts implements Listener {
     }
 
     private Overlay build(String group, List<Path> files, VanillaRecipes.Tables current) throws Throwable {
-        var tables = new VanillaRecipes.Tables(new ArrayList<>(current.crafting()), new HashMap<>(current.smelting()),
-            new HashMap<>(current.experience()));
+        boolean furnace = current.smelting() != null;
+        var tables = new VanillaRecipes.Tables(new ArrayList<>(current.crafting()),
+            furnace ? new HashMap<>(current.smelting()) : null, furnace ? new HashMap<>(current.experience()) : null);
         ZenScripts.Run run = zen.run(group, files, vanilla, tables, current);
         List<String> problems = new ArrayList<>(run.errors());
-        run.undone().forEach(action -> problems.add("só bancada e fornalha valem por grupo; desfeito: " + action));
+        String kept = furnace ? "só bancada e fornalha valem por grupo" : "só bancada vale por grupo neste servidor";
+        run.undone().forEach(action -> problems.add(kept + "; desfeito: " + action));
         Set<Object> serverCrafting = identity(current.crafting());
         Set<Object> groupCrafting = identity(tables.crafting());
         int craftingAdded = (int) tables.crafting().stream().filter(r -> !serverCrafting.contains(r)).count();
         int craftingRemoved = (int) current.crafting().stream().filter(r -> !groupCrafting.contains(r)).count();
         int smeltingAdded = 0;
-        for (var entry : tables.smelting().entrySet()) {
-            if (current.smelting().get(entry.getKey()) != entry.getValue()) {
-                smeltingAdded++;
-            }
-        }
         int smeltingRemoved = 0;
-        for (Object key : current.smelting().keySet()) {
-            if (!tables.smelting().containsKey(key)) {
-                smeltingRemoved++;
+        if (furnace) {
+            for (var entry : tables.smelting().entrySet()) {
+                if (current.smelting().get(entry.getKey()) != entry.getValue()) {
+                    smeltingAdded++;
+                }
+            }
+            for (Object key : current.smelting().keySet()) {
+                if (!tables.smelting().containsKey(key)) {
+                    smeltingRemoved++;
+                }
             }
         }
         List<String> names = files.stream().map(file -> file.getFileName().toString()).toList();

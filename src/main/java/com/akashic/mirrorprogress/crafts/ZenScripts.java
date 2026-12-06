@@ -130,7 +130,7 @@ final class ZenScripts {
             for (int i = applied.size() - 1; i >= 0; i--) {
                 Object action = applied.get(i);
                 String name = action.getClass().getName();
-                if (name.startsWith(CRAFTING_ACTIONS) || SUPPORTED.contains(name)) {
+                if (name.startsWith(CRAFTING_ACTIONS) || (tables.smelting() != null && SUPPORTED.contains(name))) {
                     continue;
                 }
                 String what = String.valueOf(describe.invoke(action));

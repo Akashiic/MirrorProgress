@@ -35,6 +35,7 @@ final class VanillaRecipes {
     private final MethodHandle setExperience;
     private final Method asBukkit;
     private final Method worldHandle;
+    private final String furnaceProblem;
 
     VanillaRecipes() throws ReflectiveOperationException {
         loader = Bukkit.getServer().getClass().getClassLoader();
@@ -48,8 +49,34 @@ final class VanillaRecipes {
         Class<?> world = load("net.minecraft.world.World");
         findMatching = method(manager, false, new Class<?>[]{inventoryCrafting, world}, "func_82787_a", "findMatchingRecipe");
 
-        Class<?> furnaceType = load("net.minecraft.item.crafting.FurnaceRecipes");
-        furnace = method(furnaceType, true, "func_77602_a", "smelting").invoke(null);
+        Object furnaceInstance = null;
+        MethodHandle[] furnaceHandles = null;
+        String problem = null;
+        try {
+            Class<?> furnaceType = load("net.minecraft.item.crafting.FurnaceRecipes");
+            furnaceInstance = method(furnaceType, true, "func_77602_a", "smelting").invoke(null);
+            furnaceHandles = furnaceHandles(lookup, furnaceType, furnaceInstance);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            problem = e.getMessage();
+        }
+        furnace = furnaceInstance;
+        furnaceProblem = problem;
+        getSmelting = furnaceHandles == null ? null : furnaceHandles[0];
+        setSmelting = furnaceHandles == null ? null : furnaceHandles[1];
+        getExperience = furnaceHandles == null ? null : furnaceHandles[2];
+        setExperience = furnaceHandles == null ? null : furnaceHandles[3];
+
+        String craft = Bukkit.getServer().getClass().getPackageName();
+        asBukkit = load(craft + ".inventory.CraftItemStack").getMethod("asBukkitCopy", load("net.minecraft.item.ItemStack"));
+        worldHandle = load(craft + ".CraftWorld").getMethod("getHandle");
+    }
+
+    /**
+     * The furnace's two maps, found by what {@code getSmeltingList()} returns. A mod that replaces that map with
+     * one of its own (some optimisation mods do) leaves no field to point elsewhere: then only crafting is per group.
+     */
+    private static MethodHandle[] furnaceHandles(MethodHandles.Lookup lookup, Class<?> furnaceType, Object furnace)
+        throws ReflectiveOperationException {
         Object smeltingMap = method(furnaceType, false, "func_77599_b", "getSmeltingList").invoke(furnace);
         Field smelting = null;
         List<Field> maps = new ArrayList<>();
@@ -64,23 +91,29 @@ final class VanillaRecipes {
             }
         }
         if (smelting == null) {
-            throw new NoSuchFieldException("FurnaceRecipes: mapa de receitas");
+            throw new NoSuchFieldException("a lista da fornalha (" + (smeltingMap == null ? "null"
+                : smeltingMap.getClass().getName()) + ") não está em nenhum campo de FurnaceRecipes ("
+                + maps.stream().map(f -> f.getName() + ":" + f.getType().getSimpleName()).toList()
+                + "); algum mod a substituiu");
         }
         Field experience = experienceField(furnaceType, maps);
-        getSmelting = lookup.unreflectGetter(smelting);
-        setSmelting = lookup.unreflectSetter(smelting);
-        getExperience = lookup.unreflectGetter(experience);
-        setExperience = lookup.unreflectSetter(experience);
+        return new MethodHandle[]{lookup.unreflectGetter(smelting), lookup.unreflectSetter(smelting),
+            lookup.unreflectGetter(experience), lookup.unreflectSetter(experience)};
+    }
 
-        String craft = Bukkit.getServer().getClass().getPackageName();
-        asBukkit = load(craft + ".inventory.CraftItemStack").getMethod("asBukkitCopy", load("net.minecraft.item.ItemStack"));
-        worldHandle = load(craft + ".CraftWorld").getMethod("getHandle");
+    /** Why furnace recipes cannot be per group on this server, or null when they can. */
+    String furnaceProblem() {
+        return furnaceProblem;
     }
 
     // ----------------------------------------------------------------------------------------------------------
 
+    /** The current tables; smelting and experience are null when the furnace cannot be per group. */
     @SuppressWarnings("unchecked")
     Tables current() throws Throwable {
+        if (getSmelting == null) {
+            return new Tables((List<Object>) (Object) getCrafting.invoke(craftingManager), null, null);
+        }
         return new Tables((List<Object>) (Object) getCrafting.invoke(craftingManager),
             (Map<Object, Object>) (Object) getSmelting.invoke(furnace),
             (Map<Object, Object>) (Object) getExperience.invoke(furnace));
@@ -89,8 +122,10 @@ final class VanillaRecipes {
     /** Points the registries at these tables (the server's own, or a group's). */
     void use(Tables tables) throws Throwable {
         setCrafting.invoke(craftingManager, tables.crafting());
-        setSmelting.invoke(furnace, tables.smelting());
-        setExperience.invoke(furnace, tables.experience());
+        if (setSmelting != null && tables.smelting() != null) {
+            setSmelting.invoke(furnace, tables.smelting());
+            setExperience.invoke(furnace, tables.experience());
+        }
     }
 
     /** What the crafting grid makes with {@code tables}, as the server itself would compute it. */
