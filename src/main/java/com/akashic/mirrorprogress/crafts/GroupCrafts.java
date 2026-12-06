@@ -53,6 +53,7 @@ public final class GroupCrafts implements Listener {
     private ClientLayers layers;
     private String layersUnavailable;
     private boolean reportedFailure;
+    private boolean computing;
 
     public GroupCrafts(MirrorProgressPlugin plugin) {
         this.plugin = plugin;
@@ -326,7 +327,8 @@ public final class GroupCrafts implements Listener {
     @EventHandler(priority = EventPriority.LOWEST)
     public void onPrepareCraft(PrepareItemCraftEvent event) {
         var settings = plugin.settings();
-        if (overlays.isEmpty() || settings == null) {
+        // The server fires this event from inside findMatchingRecipe, so the group's own lookup fires it again.
+        if (computing || overlays.isEmpty() || settings == null) {
             return;
         }
         World world = event.getView().getPlayer().getWorld();
@@ -337,11 +339,14 @@ public final class GroupCrafts implements Listener {
         }
         try {
             Object matrix = event.getInventory().getClass().getMethod("getInventory").invoke(event.getInventory());
+            computing = true;
             event.getInventory().setResult(vanilla.craft(overlay.tables(), matrix, world));
         } catch (Throwable e) {
             // Never fall back to the server's recipe in a world whose crafts differ.
             event.getInventory().setResult(null);
             reportOnce(e);
+        } finally {
+            computing = false;
         }
     }
 

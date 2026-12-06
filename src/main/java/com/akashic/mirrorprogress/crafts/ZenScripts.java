@@ -46,6 +46,7 @@ final class ZenScripts {
     private final Method extractClassName;
     private final Constructor<?> moduleConstructor;
     private final Method getMain;
+    private final Method getEnvironment;
     private final Method canUndo;
     private final Method undo;
     private final Method describe;
@@ -74,6 +75,7 @@ final class ZenScripts {
         extractClassName = module.getMethod("extractClassName", String.class);
         moduleConstructor = module.getConstructor(Map.class, ClassLoader.class);
         getMain = module.getMethod("getMain");
+        getEnvironment = load("stanhebben.zenscript.compiler.IEnvironmentGlobal").getMethod("getEnvironment");
         Class<?> action = load("minetweaker.IUndoableAction");
         canUndo = action.getMethod("canUndo");
         undo = action.getMethod("undo");
@@ -101,7 +103,8 @@ final class ZenScripts {
             });
         Object handle = load("minetweaker.MineTweakerImplementationAPI").getMethod("onPostReload", handler)
             .invoke(null, proxy);
-        return () -> handle.getClass().getMethod("close").invoke(handle);
+        Method close = java.io.Closeable.class.getMethod("close"); // the handle's class is private
+        return () -> close.invoke(handle);
     }
 
     /**
@@ -165,7 +168,8 @@ final class ZenScripts {
     private void execute(String group, List<Path> files, List<String> errors) throws Throwable {
         Map<String, byte[]> classes = new HashMap<>();
         Object environment = makeEnvironment.invoke(null, classes);
-        Object compileEnvironment = environment.getClass().getMethod("getEnvironment").invoke(environment);
+        // The environment's own class is private: reach its methods through the public interface.
+        Object compileEnvironment = getEnvironment.invoke(environment);
         Class<?> tokenerType = load("stanhebben.zenscript.ZenTokener");
         Class<?> parsedType = load("stanhebben.zenscript.ZenParsedFile");
         Constructor<?> tokener = constructor(tokenerType, Reader.class, 4);

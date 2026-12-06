@@ -3,9 +3,10 @@
 const mc = require('minecraft-protocol');
 const fml = require('./fml');
 
-module.exports = function modsExigidos(username = 'Sonda') {
+// extra: more client options (e.g. customPackets, which the protocol library caches for every later client).
+module.exports = function modsExigidos(username = 'Sonda', extra = {}) {
   return new Promise(resolve => {
-    const c = mc.createClient({ host: '127.0.0.1', port: 25599, username, version: '1.7.10', tagHost: '\0FML\0' });
+    const c = mc.createClient({ host: '127.0.0.1', port: 25599, username, version: '1.7.10', tagHost: '\0FML\0', ...extra });
     fml(c, []);
     let mods = [];
     c.on('kick_disconnect', p => {

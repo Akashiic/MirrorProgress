@@ -31,6 +31,24 @@ public final class MirrorProgressTeste extends JavaPlugin {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         try {
+            if (args[0].equals("receitas")) {
+                // receitas <modid:nome>: how many crafting-table recipes make that item right now
+                sender.sendMessage("receitas " + args[1] + " = " + recipesFor(args[1]));
+                return true;
+            }
+            if (args[0].equals("camada")) {
+                // camada aplicar <arquivo.zs> | camada limpar: CraftTweaker's script layer, the same code a client runs
+                Class<?> overlay = cls("minetweaker.mc1710.overlay.ScriptOverlay");
+                if (args[1].equals("aplicar")) {
+                    java.nio.file.Path file = java.nio.file.Path.of(args[2]);
+                    overlay.getMethod("apply", String.class, java.util.Map.class).invoke(null, "teste",
+                        java.util.Map.of(file.getFileName().toString(), java.nio.file.Files.readString(file)));
+                } else {
+                    overlay.getMethod("clear").invoke(null);
+                }
+                sender.sendMessage("camada " + args[1] + " -> atual: '" + overlay.getMethod("current").invoke(null) + "'");
+                return true;
+            }
             @SuppressWarnings("deprecation")
             Player p = Bukkit.getPlayerExact(args[1]);
             Object h = p.getClass().getMethod("getHandle").invoke(p);
@@ -252,5 +270,23 @@ public final class MirrorProgressTeste extends JavaPlugin {
             return "vazio";
         }
         return item.hasItemMeta() && item.getItemMeta().hasDisplayName() ? item.getItemMeta().getDisplayName() : item.getType().name();
+    }
+
+    private int recipesFor(String name) throws ReflectiveOperationException {
+        Object manager = cls("net.minecraft.item.crafting.CraftingManager").getMethod("func_77594_a").invoke(null);
+        java.util.List<?> recipes = (java.util.List<?>) manager.getClass().getMethod("func_77592_b").invoke(manager);
+        Object items = cls("cpw.mods.fml.common.registry.GameData").getMethod("getItemRegistry").invoke(null);
+        Method nameOf = items.getClass().getMethod("func_148750_c", Object.class);
+        Class<?> irecipe = cls("net.minecraft.item.crafting.IRecipe");
+        Method output = irecipe.getMethod("func_77571_b");
+        Method item = cls("net.minecraft.item.ItemStack").getMethod("func_77973_b");
+        int count = 0;
+        for (Object recipe : recipes) {
+            Object stack = output.invoke(recipe);
+            if (stack != null && name.equals(String.valueOf(nameOf.invoke(items, item.invoke(stack))))) {
+                count++;
+            }
+        }
+        return count;
     }
 }

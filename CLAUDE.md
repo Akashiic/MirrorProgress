@@ -81,6 +81,14 @@ HoshiekyBlock (`hoshieky_ilhas` world = group `skyblock`).
   owner's fork with `ScriptOverlay`/`MTTweaker#mark/rollbackTo`); an empty layer undoes it. CraftTweaker's shared
   `actionRemoveRecipesNoIngredients` keeps what `recipes.remove(output)` removed: a group run must restore its
   `toRemove` (the fork now applies a fresh batch copy instead).
+* Crucible fires `PrepareItemCraftEvent` from inside `CraftingManager.findMatchingRecipe`, so `GroupCrafts`' own
+  lookup re-enters its handler: the `computing` guard prevents the recursion (it overflowed the stack before).
+  CraftTweaker's environment and event-handle classes are private: call their methods through the public
+  interfaces (`IEnvironmentGlobal`, `Closeable`). Verified on the owner's TEOF server with
+  `scripts/teste-servidor/cenario-crafts.js` (9/9) and `/mptest camada`/`/mptest receitas` of the test plugin.
+* The TEOF pack runs EndlessIDs: item ids travel as 4 bytes. Bots parse only the inventory packets they need
+  (`cenario-crafts.js`), and the protocol library caches the first client's packet definitions, so the probe in
+  `mods-exigidos.js` must get the same `customPackets`.
 * Copies of config files (`*.pre-atualizacao`, `*.pre-edicao`, the whitelist's last valid copy) live in
   `backups/configuracao/`; older versions' copies are moved there on start.
 * `grupo-inicial`: players with no marker (first login after install) are assumed to carry that group's items.
