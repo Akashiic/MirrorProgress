@@ -23,6 +23,8 @@ class SettingsTest {
     void bundledConfigIsValid() throws Exception {
         Settings s = new Settings(bundled());
         assertEquals("skyblock", s.groups.groupOf("hoshieky_ilhas").id());
+        assertEquals("skyblock", s.groups.groupOf("hoshieky_ilhas/dimensions/nether").id());
+        assertEquals("skyblock", s.groups.groupOf("hoshieky_ilhas/dimensions/the_end").id());
         assertEquals("padrao", s.groups.groupOf("world_nether").id());
         assertEquals("padrao", s.initialGroup);
         assertTrue(s.parts.contains(Part.INVENTORY));
