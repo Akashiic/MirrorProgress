@@ -38,7 +38,7 @@ function connect(mods) {
 (async () => {
   const A = await connect(await modsExigidos());
 
-  rcon('mv tp Hoshi world'); await wait(2000);
+  rcon('mvtp Hoshi world', 'mvconfirm'); await wait(2000);
   rcon(`mptest put Hoshi ${P}`); await wait(1000);
   let s = show();
   console.log('   padrão:', s);
@@ -49,18 +49,18 @@ function connect(mods) {
   console.log(diag.split('\n').filter(l => IDS.some(id => l.includes(id))).map(l => '   ' + l.trim().slice(0, 160)).join('\n'));
   check(IDS.every(id => new RegExp(id.replace('.', '\\.') + '.*seguro').test(diag)), 'diagnóstico: Aether, Adventure Backpacks, Galacticraft e Tinkers seguros');
 
-  rcon('mv tp Hoshi hoshieky_ilhas'); await wait(3000);
+  rcon('mvtp Hoshi hoshieky_ilhas', 'mvconfirm'); await wait(3000);
   s = show();
   console.log('   skyblock:', s);
   check(none(s, P), 'no skyblock: nenhum item de mod do padrão veio junto');
   rcon(`mptest put Hoshi ${S}`); await wait(1000);
 
-  rcon('mv tp Hoshi world'); await wait(3000);
+  rcon('mvtp Hoshi world', 'mvconfirm'); await wait(3000);
   s = show();
   console.log('   padrão:', s);
   check(all(s, P), 'de volta ao padrão: cada slot de mod com o item do padrão');
 
-  rcon('mv tp Hoshi hoshieky_ilhas'); await wait(3000);
+  rcon('mvtp Hoshi hoshieky_ilhas', 'mvconfirm'); await wait(3000);
   s = show();
   console.log('   skyblock:', s);
   check(all(s, S) && none(s, P), 'de volta ao skyblock: cada slot de mod com o item do skyblock');
@@ -71,7 +71,7 @@ function connect(mods) {
       A.write('chat', { message: '/ilha casa' }); // na própria ilha, onde o HoshiekyBlock deixa construir
       await wait(7000);
     } else {
-      rcon(`mv tp Hoshi ${world}`); await wait(2500);
+      rcon(`mvtp Hoshi ${world}`, 'mvconfirm'); await wait(2500);
     }
     rcon('clear Hoshi', 'give Hoshi EnderStorage:enderChest 1'); await wait(800);
     A.write('held_item_slot', { slotId: 0 });
@@ -92,7 +92,7 @@ function connect(mods) {
   const main = await tryPlace('world');
   check(main.placed, `padrão: baú do EnderStorage funciona normalmente (colocado: ${main.placed})`);
 
-  rcon('mv tp Hoshi world'); await wait(2000);
+  rcon('mvtp Hoshi world', 'mvconfirm'); await wait(2000);
   A.end(); await wait(1000);
   console.log(failures.length ? `${failures.length} FALHA(S)` : 'TUDO CERTO');
   process.exit(failures.length ? 1 : 0);

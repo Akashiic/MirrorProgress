@@ -219,8 +219,7 @@ public final class PlayerStateIO {
             player.setExp(Math.max(0f, Math.min(p.exp, 0.9999f)));
         }
         if (parts.contains(Part.HEALTH_FOOD)) {
-            double max = player.getMaxHealth();
-            player.setHealth(fresh || p.health <= 0 ? max : Math.min(p.health, max));
+            // Life itself is set after the mods: they can change the maximum (Tinkers' heart canisters).
             player.setFoodLevel(Math.max(0, Math.min(p.food, 20)));
             player.setSaturation(Math.max(0f, p.saturation));
             player.setExhaustion(Math.max(0f, p.exhaustion));
@@ -258,6 +257,10 @@ public final class PlayerStateIO {
             for (ModDataProvider mod : mods) {
                 mod.apply(player, fresh ? null : p.mods.get(mod.id()), verifyMods);
             }
+        }
+        if (parts.contains(Part.HEALTH_FOOD)) {
+            double max = player.getMaxHealth();
+            player.setHealth(fresh || p.health <= 0 ? max : Math.min(p.health, max));
         }
         resendInventory(player);
         return new ApplyResult(dropped, orphans.size());

@@ -45,6 +45,9 @@ HoshiekyBlock (`hoshieky_ilhas` world = group `skyblock`).
   props expose (public no-arg methods or public fields of type `IInventory`) are cleared — Aether ignores an empty accessory list and would keep the old ring. After a verified load the
   **items** (any compound with `id`+`Count`, `Nms#itemsIn`) must match exactly; non-item fields a mod keeps (Aether
   bed, ABP campfire) are only reported.
+* `loadNBTData` fills a mod's inventories without telling them, so after a load every exposed inventory gets
+  `markDirty` (`func_70296_d`): Tinkers' `ArmorExtended` recomputes the heart canisters' max-health modifier only
+  there. Life is applied after the mods for the same reason (the maximum can change). `cenario-coracoes.js` (6/6).
 * Thaumcraft research lives in `PlayerKnowledge` by player name and its own `.thaum` file → `mods/ThaumcraftProvider`
   uses Thaumcraft's `savePlayerData`/`loadPlayerData` on a temp file after `wipePlayerKnowledge`, a fresh group gets
   primal aspects + auto-unlock research, then the login sync packets are sent. Those packets re-roll the aspect pools

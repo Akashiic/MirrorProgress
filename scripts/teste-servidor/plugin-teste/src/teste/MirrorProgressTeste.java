@@ -122,6 +122,23 @@ public final class MirrorProgressTeste extends JavaPlugin {
                 sender.sendMessage("android=" + android + " vampiro=" + vampire + " lobisomem=" + werewolf + " pesquisa=" + research + am);
                 return true;
             }
+            if (args[0].equals("coracoes")) {
+                // coracoes <jogador> <n>: n heart canisters in the Tinkers accessory slot, the way the mod's GUI puts them
+                ItemStack canisters = item("TConstruct", "heartCanister", Material.APPLE);
+                canisters.setDurability((short) 2);
+                canisters.setAmount(Integer.parseInt(args[2]));
+                field(h, "TConstruct", "armor").setItem(6, canisters.getAmount() > 0 ? canisters : null);
+                p.setHealth(p.getMaxHealth()); // as if the player had regenerated since
+                sender.sendMessage("coracoes " + args[2]);
+                return true;
+            }
+            if (args[0].equals("vida")) {
+                // vida <jogador>: max life, life and the canisters in the Tinkers slot
+                ItemStack slot = field(h, "TConstruct", "armor").getItem(6);
+                sender.sendMessage("vida max=" + p.getMaxHealth() + " atual=" + p.getHealth()
+                    + " canisters=" + (slot == null ? 0 : slot.getAmount()));
+                return true;
+            }
             if (args[0].equals("put")) {
                 String tag = args[2];
                 inv(baubles(h)).setItem(0, named(Material.GOLD_INGOT, "baubles-" + tag));

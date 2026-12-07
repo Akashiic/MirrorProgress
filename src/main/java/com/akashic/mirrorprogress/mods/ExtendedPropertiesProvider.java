@@ -206,6 +206,7 @@ public final class ExtendedPropertiesProvider implements ModDataProvider {
         } catch (Throwable t) {
             throw rethrow("loadNBTData(" + id + ")", t);
         }
+        markExposedInventoriesChanged(props);
         syncToClient(props, entity);
         lastNote = null;
         if (verify) {
@@ -294,6 +295,35 @@ public final class ExtendedPropertiesProvider implements ModDataProvider {
     private void clearExposedInventories(Object props) throws Exception {
         Class<?> iinventory = Class.forName("net.minecraft.inventory.IInventory", false, nms.serverLoader());
         var wrap = Class.forName(nms.craftPackage() + ".inventory.CraftInventory").getConstructor(iinventory);
+        for (Object inventory : exposedInventories(props, iinventory)) {
+            ((org.bukkit.inventory.Inventory) wrap.newInstance(inventory)).clear();
+        }
+    }
+
+    /**
+     * Tells every exposed inventory that its contents changed, as the mod's own slots do when a player moves an item.
+     * {@code loadNBTData} fills the arrays directly, so without this whatever a mod derives from the items stays as
+     * the clearing left it: Tinkers' heart canisters ({@code ArmorExtended.markDirty} → {@code recalculateHealth})
+     * would add no hearts until the player touched that inventory.
+     */
+    private void markExposedInventoriesChanged(Object props) throws Exception {
+        Class<?> iinventory = Class.forName("net.minecraft.inventory.IInventory", false, nms.serverLoader());
+        java.lang.reflect.Method markDirty;
+        try {
+            markDirty = iinventory.getMethod("func_70296_d");
+        } catch (NoSuchMethodException e) {
+            markDirty = iinventory.getMethod("markDirty");
+        }
+        for (Object inventory : exposedInventories(props, iinventory)) {
+            try {
+                markDirty.invoke(inventory);
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                // a mod that cannot recompute right now (no player yet) does it on the next change
+            }
+        }
+    }
+
+    private static java.util.Set<Object> exposedInventories(Object props, Class<?> iinventory) throws Exception {
         var seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Object, Boolean>());
         if (iinventory.isInstance(props)) {
             seen.add(props); // the data itself is an inventory (Ars Magica's rift and voice vault)
@@ -309,11 +339,8 @@ public final class ExtendedPropertiesProvider implements ModDataProvider {
                 seen.add(field.get(props));
             }
         }
-        for (Object inventory : seen) {
-            if (inventory != null) {
-                ((org.bukkit.inventory.Inventory) wrap.newInstance(inventory)).clear();
-            }
-        }
+        seen.remove(null);
+        return seen;
     }
 
     /** The data a brand-new player has for this id, built once per id from a Forge FakePlayer. */

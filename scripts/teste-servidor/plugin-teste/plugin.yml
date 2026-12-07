@@ -4,4 +4,4 @@ main: teste.MirrorProgressTeste
 description: Só para testes. Coloca e lê itens nos slots de mods (Baubles, Cosmetic Armor, Aether, Backhand, Adventure Backpack).
 commands:
   mptest:
-    usage: "/mptest <put|show> <jogador> [marca] | receitas <item> | camada <aplicar arquivo|limpar>"
+    usage: "/mptest <put|show> <jogador> [marca] | coracoes <jogador> <n> | vida <jogador> | receitas <item> | camada <aplicar arquivo|limpar>"
