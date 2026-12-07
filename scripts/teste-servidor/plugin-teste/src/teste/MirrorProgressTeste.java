@@ -36,6 +36,31 @@ public final class MirrorProgressTeste extends JavaPlugin {
                 sender.sendMessage("receitas " + args[1] + " = " + recipesFor(args[1]));
                 return true;
             }
+            if (args[0].equals("mundo")) {
+                // mundo <nome> <NORMAL|NETHER|THE_END>: creates (or loads) a world, e.g. HoshiekyBlock's "hoshieky_ilhas/dimensions/nether"
+                org.bukkit.World w = new org.bukkit.WorldCreator(args[1]).environment(org.bukkit.World.Environment.valueOf(args[2])).createWorld();
+                sender.sendMessage("mundo " + w.getName());
+                return true;
+            }
+            if (args[0].equals("tp")) {
+                // tp <jogador> <mundo>: a plain Bukkit teleport to the world's spawn (no Multiverse safety checks)
+                Player target = Bukkit.getPlayerExact(args[1]);
+                org.bukkit.World w = Bukkit.getWorld(args[2]);
+                sender.sendMessage("tp " + target.teleport(w.getSpawnLocation()) + " " + target.getWorld().getName());
+                return true;
+            }
+            if (args[0].equals("inv")) {
+                // inv <jogador>: the items of the main inventory as material:amount, in slot order
+                Player target = Bukkit.getPlayerExact(args[1]);
+                List<String> items = new ArrayList<>();
+                for (ItemStack it : target.getInventory().getContents()) {
+                    if (it != null && it.getAmount() > 0) {
+                        items.add(it.getType() + ":" + it.getAmount());
+                    }
+                }
+                sender.sendMessage("inv " + target.getWorld().getName() + " " + String.join(",", items));
+                return true;
+            }
             if (args[0].equals("camada")) {
                 // camada aplicar <arquivo.zs> | camada limpar: CraftTweaker's script layer, the same code a client runs
                 Class<?> overlay = cls("minetweaker.mc1710.overlay.ScriptOverlay");

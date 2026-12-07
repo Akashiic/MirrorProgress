@@ -74,7 +74,8 @@ Minecraft não precisa disso: ele é do jogador e já é separado por grupo.
 
 Já vem pronto para o HoshiekyBlock: o grupo `skyblock` tem o mundo `hoshieky_ilhas` e o Nether e o End das ilhas
 (`hoshieky_ilhas/*`; sem isso, quem passa pelo portal da ilha recebe o inventário do Mundo Principal). Mundo que não está em nenhum
-grupo cai no `grupo-padrao` (dimensões de mods, mundos novos...).
+grupo cai no `grupo-padrao` (dimensões de mods, mundos novos...). Um `config.yml` de antes da 1.8.2 recebe o
+`"hoshieky_ilhas/*"` sozinho ao ligar (com uma linha no console e a cópia anterior em `backups/configuracao/`).
 
 > **Vindo do PerWorldInventory / EveryInventoryAPI?** Tire os dois (e o EverNifeCore, se nada mais usar). Na primeira
 > entrada com o MirrorProgress, o inventário de cada jogador é considerado do `grupo-inicial` (o padrão) — quem

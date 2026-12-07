@@ -178,6 +178,21 @@ public final class MirrorProgressPlugin extends JavaPlugin {
         } catch (IOException | InvalidConfigurationException | IllegalArgumentException e) {
             getLogger().warning("Não foi possível atualizar os padrões de config.yml: " + e.getMessage());
         }
+        try {
+            var islands = com.akashic.mirrorprogress.config.IslandDimensions.upgrade(
+                getDataFolder().toPath().resolve("config.yml"));
+            if (islands.written()) {
+                getLogger().info("config.yml: o grupo '" + islands.group() + "' ganhou \"hoshieky_ilhas/*\" para o"
+                    + " Nether e o End das ilhas do HoshiekyBlock. A versão anterior ficou em "
+                    + YamlDefaults.BACKUP_FOLDER + "/config.yml.pre-ilhas.");
+            } else if (islands.applies()) {
+                getLogger().warning("config.yml: o Nether e o End das ilhas do HoshiekyBlock estão caindo no grupo"
+                    + " padrão. Acrescente em grupos." + islands.group() + ".mundos a linha "
+                    + com.akashic.mirrorprogress.config.IslandDimensions.manualLine() + " e use /mp recarregar.");
+            }
+        } catch (IOException | InvalidConfigurationException | RuntimeException e) {
+            getLogger().warning("Não foi possível conferir o Nether e o End das ilhas em config.yml: " + e.getMessage());
+        }
         if (Files.exists(getDataFolder().toPath().resolve("mensagens.yml"))) {
             try {
                 reportDefaults("mensagens.yml", YamlDefaults.update(this, "mensagens.yml", Set.of(), yaml -> { }));

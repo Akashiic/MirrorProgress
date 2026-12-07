@@ -97,6 +97,12 @@ the `hoshieky_ilhas/*` glob the islands' Nether/End fall in the default group an
   `mods-exigidos.js` must get the same `customPackets`.
 * Copies of config files (`*.pre-atualizacao`, `*.pre-edicao`, the whitelist's last valid copy) live in
   `backups/configuracao/`; older versions' copies are moved there on start.
+* `config/IslandDimensions`: one-time upgrade at start of config.yml files from before 1.8.2. A group listing exactly
+  `hoshieky_ilhas` whose patterns do not cover `hoshieky_ilhas/dimensions/nether` (and no other group claims it at
+  least as specifically) gets `"hoshieky_ilhas/*"` appended with `YamlText` (copy in `backups/configuracao/
+  config.yml.pre-ilhas`); a layout that cannot be edited safely only logs the line to paste. The swap itself happens
+  in the same tick as `PlayerChangedWorldEvent` (`cenario-ilhas.js` measured 6 ms to the new inventory packet), so a
+  delay seen by another plugin's panel comes from when that plugin reads the inventory.
 * `grupo-inicial`: players with no marker (first login after install) are assumed to carry that group's items.
 
 ## Build and test

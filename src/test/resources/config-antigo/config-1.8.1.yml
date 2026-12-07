@@ -1,0 +1,104 @@
+# ============================================================================
+#  MirrorProgress - progresso separado por grupo de mundos
+# ============================================================================
+# Cada GRUPO é um conjunto de mundos que dividem o mesmo progresso (inventário,
+# experiência, vida...). Quem passa de um grupo para outro tem o progresso do
+# grupo de onde saiu guardado, e recebe o do grupo para onde foi.
+#
+# Depois de editar: /mp recarregar
+
+# O grupo dos mundos que não aparecem em lugar nenhum abaixo.
+# Mundo novo, dimensão de mod (DIM-1, DIM7...)? Cai aqui automaticamente.
+grupo-padrao: padrao
+
+# De qual grupo é o inventário de quem entra pela primeira vez depois que o
+# MirrorProgress foi instalado. Deixe igual ao grupo-padrao: antes do plugin,
+# todo mundo jogava no "normal". Assim, quem estiver no SkyBlock na hora da
+# instalação tem o inventário guardado no padrão e começa o SkyBlock do zero.
+grupo-inicial: padrao
+
+# Como cada mundo encontra o seu grupo:
+#   1. nome exato (ex.: hoshieky_ilhas) sempre vence;
+#   2. depois, o curinga mais específico (ex.: "ilhas_*" vence "*");
+#   3. mundo que não bate com nada cai no grupo-padrao.
+# Por isso o padrão usa "*" (todos os mundos: world, Nether, End, dimensões de mods,
+# mundos novos...) e as outras categorias só listam os seus mundos para se separarem.
+grupos:
+  padrao:
+    nome: "Mundo Principal"
+    mundos:
+      - "*"
+  skyblock:
+    nome: "SkyBlock"
+    # Nomes de mundos; aceita * e ? (ex.: "ilhas_*").
+    mundos:
+      - hoshieky_ilhas   # o mundo do HoshiekyBlock
+
+# O que cada grupo guarda separado. "false" = essa parte acompanha o jogador
+# entre os grupos (é compartilhada).
+separar:
+  inventario: true      # inventário, armadura e o que estava no cursor/grade de craft
+  bau-do-fim: true      # ender chest
+  experiencia: true     # nível e barra de XP
+  vida-e-fome: true     # vida, fome, saturação, fogo, ar
+  efeitos: true         # efeitos de poção ativos
+  cama: true            # ponto de renascimento da cama
+  modo-de-jogo: false   # survival/criativo (o Multiverse costuma cuidar disso)
+  voo: false            # /fly
+  mods: true            # os dados de mods escolhidos em "mods" abaixo
+
+mods:
+  # Os slots do Baubles / Baubles Expanded (anéis, amuletos, cintos...). Ignorado se o mod não existir.
+  baubles: true
+  # A armadura cosmética do Cosmetic Armor Reworked. Ignorado se o mod não existir.
+  armadura-cosmetica: true
+  # Thaumcraft: pesquisas, aspectos, itens escaneados e warp. Ignorado se o mod não existir.
+  thaumcraft: true
+  # Dados que mods guardam no jogador (IExtendedEntityProperties do Forge):
+  # mochilas do Tinkers, estatísticas do Galacticraft, Aether, Matter Overdrive...
+  # Use /mp diagnostico <jogador> para ver os ids que existem no seu servidor e
+  # /mp diagnostico <jogador> testar para saber quais são seguros.
+  # Só os ids listados aqui são separados por grupo; um id de mod ausente é ignorado.
+  propriedades-estendidas:
+    - "aether_legacy:player_aether"   # Aether: acessórios (testado no TEOF 6.7)
+    - "abp.property"                  # Adventure Backpacks: a mochila nas costas (testado no TEOF 6.7)
+    - "GCPlayerStats"                 # Galacticraft: máscara, tanques, paraquedas... e o progresso espacial
+    - "TConstruct"                    # Tinkers: a mochila (knapsack) e os acessórios
+    - "AndroidPlayer"                 # Matter Overdrive: ser android, energia, habilidades e peças
+    - "WitcheryExtendedPlayer"        # Witchery: vampiro, lobisomem e seus níveis
+    - "ArsMagicaExProps"              # Ars Magica: mana, nível mágico, XP, burnout e atributos
+    - "SpellKnowledgeData"            # Ars Magica: magias conhecidas, talentos, pontos e árvore
+    - "AffinityData"                  # Ars Magica: afinidades
+    - "ArsMagicaVoidStorage"          # Ars Magica: o inventário do Rift
+    - "ArsMagicaVoiceVault"           # Ars Magica: o Voice Vault
+    - "AM2PG.PlayerData"              # AM2 Playground (addon do Ars Magica)
+    - "AM2PG.WitcherySpellData"       # AM2 Playground: magias ligadas ao Witchery
+
+# Blocos e itens que guardam coisas NO MUNDO, compartilhadas entre todos os mundos por
+# uma "frequência" (não ficam no jogador, então trocar o inventário não os separa):
+# um baú do EnderStorage vermelho no SkyBlock abriria o mesmo conteúdo de um vermelho no
+# Mundo Principal. Nos grupos listados aqui, eles não podem ser colocados, abertos nem usados.
+# Nomes como o NEI mostra (Mod:nome) ou o id numérico. Nome desconhecido = aviso no console.
+bloqueios:
+  skyblock:
+    - "EnderStorage:enderChest"      # baú e tanque do EnderStorage (o mesmo bloco)
+    - "EnderStorage:enderPouch"      # a bolsa do EnderStorage
+    - "ThermalExpansion:Tesseract"   # Tesseract do Thermal Expansion
+
+seguranca:
+  # Quantas versões antigas de cada perfil guardar em backups/ (o /mp restaurar usa).
+  backups-por-perfil: 15
+  # Backup também do progresso que o jogador está USANDO agora (não só do guardado):
+  # a cada tantos minutos e quando ele sai do servidor. Só grava se algo mudou. 0 = desliga.
+  backup-do-progresso-atual-minutos: 10
+  # De quantos em quantos ticks conferir se alguém mudou de grupo sem nenhum
+  # evento do Bukkit (portais e foguetes de mods). 1 = todo tick (é barato).
+  verificacao-ticks: 1
+  # Registrar cada troca em logs/trocas-AAAA-MM.log.
+  registro-de-trocas: true
+
+avisos:
+  # Avisar o jogador quando o progresso dele é trocado.
+  ao-trocar: true
+  # "actionbar" (acima da hotbar, precisa do NecroTempus no Crucible) ou "chat".
+  onde: actionbar

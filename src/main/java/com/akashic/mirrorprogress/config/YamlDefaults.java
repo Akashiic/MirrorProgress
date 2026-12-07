@@ -229,7 +229,7 @@ public final class YamlDefaults {
         return true;
     }
 
-    private static String withoutHeader(YamlConfiguration config) {
+    static String withoutHeader(YamlConfiguration config) {
         config.options().header(null).copyHeader(false);
         return config.saveToString();
     }
