@@ -32,7 +32,8 @@ grupos:
     nome: "SkyBlock"
     # Nomes de mundos; aceita * e ? (ex.: "ilhas_*").
     mundos:
-      - hoshieky_ilhas   # o mundo do HoshiekyBlock
+      - hoshieky_ilhas     # o mundo do HoshiekyBlock
+      - "hoshieky_ilhas/*" # o Nether e o End das ilhas (hoshieky_ilhas/dimensions/...)
 
 # O que cada grupo guarda separado. "false" = essa parte acompanha o jogador
 # entre os grupos (é compartilhada).

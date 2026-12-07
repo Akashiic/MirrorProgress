@@ -72,7 +72,8 @@ Minecraft não precisa disso: ele é do jogador e já é separado por grupo.
 2. Ligue o servidor uma vez e ajuste `plugins/MirrorProgress/config.yml` (os grupos).
 3. `/mp recarregar`.
 
-Já vem pronto para o HoshiekyBlock: o grupo `skyblock` tem o mundo `hoshieky_ilhas`. Mundo que não está em nenhum
+Já vem pronto para o HoshiekyBlock: o grupo `skyblock` tem o mundo `hoshieky_ilhas` e o Nether e o End das ilhas
+(`hoshieky_ilhas/*`; sem isso, quem passa pelo portal da ilha recebe o inventário do Mundo Principal). Mundo que não está em nenhum
 grupo cai no `grupo-padrao` (dimensões de mods, mundos novos...).
 
 > **Vindo do PerWorldInventory / EveryInventoryAPI?** Tire os dois (e o EverNifeCore, se nada mais usar). Na primeira
@@ -90,7 +91,7 @@ grupos:
     mundos: ["*"]             # todos os mundos...
   skyblock:
     nome: "SkyBlock"
-    mundos: [hoshieky_ilhas]  # ...menos os que outra categoria lista
+    mundos: [hoshieky_ilhas, "hoshieky_ilhas/*"]  # ...menos os que outra categoria lista
 separar:
   inventario: true
   experiencia: true

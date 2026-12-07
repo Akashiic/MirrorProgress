@@ -3,7 +3,8 @@
 Bukkit plugin for the production **Crucible 1.7.10** server (Portuguese-facing): each group of worlds keeps its own
 player progress (inventory, ender chest, XP, life/food, effects, bed, Baubles, chosen Forge extended properties).
 Replaces the owner's old EverNifeCore + PerWorldInventory + EveryInventoryAPI stack. Built to sit next to
-HoshiekyBlock (`hoshieky_ilhas` world = group `skyblock`).
+HoshiekyBlock (`hoshieky_ilhas` world and its `hoshieky_ilhas/dimensions/nether|the_end` = group `skyblock`; without
+the `hoshieky_ilhas/*` glob the islands' Nether/End fall in the default group and a portal swaps the inventory).
 
 ## Facts that are not obvious from the code
 
