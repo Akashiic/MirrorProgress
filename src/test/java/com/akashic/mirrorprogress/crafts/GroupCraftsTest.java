@@ -1,11 +1,15 @@
 package com.akashic.mirrorprogress.crafts;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -40,5 +44,18 @@ class GroupCraftsTest {
                 assertTrue(line.isBlank() || line.startsWith("//"), "o exemplo não pode ativar nada sozinho: " + line);
             }
         }
+    }
+
+    @Test
+    void keepsTheServersResultOnlyForARecipeTheGroupStillHas() {
+        Object kept = new Object();
+        Object removed = new Object();
+        Set<Object> group = Collections.newSetFromMap(new IdentityHashMap<>());
+        group.add(kept);
+
+        assertTrue(GroupCrafts.keepsServerResult(false, kept, group), "receita que o grupo tem: mantém o resultado");
+        assertFalse(GroupCrafts.keepsServerResult(false, removed, group), "receita removida no grupo: recalcula");
+        assertFalse(GroupCrafts.keepsServerResult(false, null, group), "nada achado: o grupo pode ter uma nova");
+        assertFalse(GroupCrafts.keepsServerResult(true, kept, group), "conserto: recalcula como antes");
     }
 }

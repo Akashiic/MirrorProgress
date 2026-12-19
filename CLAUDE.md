@@ -92,6 +92,11 @@ the `hoshieky_ilhas/*` glob the islands' Nether/End fall in the default group an
   `scripts/teste-servidor/cenario-crafts.js` (9/9) and `/mptest camada`/`/mptest receitas` of the test plugin.
   NEI verified on a real TEOF 6.8 client (`scripts/teste-servidor/cliente-real.sh`): default group no recipe, skyblock
   recipe, back again no recipe.
+* `PrepareItemCraftEvent` keeps the server's result when the recipe it matched (CraftBukkit's
+  `InventoryCrafting.currentRecipe`) is also in the group (`GroupCrafts#keepsServerResult`). Looking it up again from
+  the plugin broke Extra Utilities' unstable ingot: its recipe checks the call stack for `ContainerWorkbench` and gives
+  nothing otherwise (it showed on the client and vanished). Removed recipes, no match and repairs are looked up again.
+  Verified on the TEOF 6.9 server files with a test plugin (unstable ingot made, Ex Nihilo crook still removed).
 * The TEOF pack runs EndlessIDs: item ids travel as 4 bytes. Bots parse only the inventory packets they need
   (`cenario-crafts.js`), and the protocol library caches the first client's packet definitions, so the probe in
   `mods-exigidos.js` must get the same `customPackets`.
