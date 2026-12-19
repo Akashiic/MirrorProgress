@@ -28,6 +28,8 @@ final class VanillaRecipes {
     private final MethodHandle setCrafting;
     private final Method findMatching;
     private final Class<?> inventoryCrafting;
+    /** CraftBukkit's {@code InventoryCrafting.currentRecipe}: the recipe the server's last lookup matched. */
+    private final Field currentRecipe;
     private final Object furnace;
     private final MethodHandle getSmelting;
     private final MethodHandle setSmelting;
@@ -48,6 +50,7 @@ final class VanillaRecipes {
         inventoryCrafting = load("net.minecraft.inventory.InventoryCrafting");
         Class<?> world = load("net.minecraft.world.World");
         findMatching = method(manager, false, new Class<?>[]{inventoryCrafting, world}, "func_82787_a", "findMatchingRecipe");
+        currentRecipe = optionalField(inventoryCrafting, load("net.minecraft.item.crafting.IRecipe"), "currentRecipe");
 
         Object furnaceInstance = null;
         MethodHandle[] furnaceHandles = null;
@@ -128,6 +131,19 @@ final class VanillaRecipes {
         }
     }
 
+    /** Whether this server keeps the recipe its last lookup matched on the crafting grid. */
+    boolean knowsMatchedRecipe() {
+        return currentRecipe != null;
+    }
+
+    /** The recipe the server's last lookup matched on this grid, or null when none matched. */
+    Object matchedRecipe(Object matrix) throws IllegalAccessException {
+        if (!inventoryCrafting.isInstance(matrix)) {
+            throw new IllegalArgumentException("grade de craft desconhecida: " + matrix.getClass().getName());
+        }
+        return currentRecipe.get(matrix);
+    }
+
     /** What the crafting grid makes with {@code tables}, as the server itself would compute it. */
     ItemStack craft(Tables tables, Object matrix, World world) throws Throwable {
         if (!inventoryCrafting.isInstance(matrix)) {
@@ -185,6 +201,20 @@ final class VanillaRecipes {
             throw new NoSuchFieldException(furnaceType.getName() + ": mapa de experiência");
         }
         return plain.getFirst();
+    }
+
+    /** An instance field with this name and type, or null when the server has none. */
+    private static Field optionalField(Class<?> owner, Class<?> type, String name) {
+        try {
+            Field f = owner.getDeclaredField(name);
+            if (Modifier.isStatic(f.getModifiers()) || !type.isAssignableFrom(f.getType())) {
+                return null;
+            }
+            f.setAccessible(true);
+            return f;
+        } catch (NoSuchFieldException e) {
+            return null;
+        }
     }
 
     /** By name, or the one instance field of that type when the names are unknown. */

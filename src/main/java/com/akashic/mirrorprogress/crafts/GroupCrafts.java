@@ -34,9 +34,10 @@ public final class GroupCrafts implements Listener {
     public static final String FOLDER = "crafts";
 
     /** One group's recipes and how they differ from the server's. */
+    /** {@code craftingRecipes}: the recipes of {@code tables.crafting()}, by identity. */
     public record Overlay(String group, List<String> files, VanillaRecipes.Tables tables, int craftingAdded,
                           int craftingRemoved, int smeltingAdded, int smeltingRemoved, List<String> problems,
-                          Map<String, String> sources) {
+                          Map<String, String> sources, Set<Object> craftingRecipes) {
     }
 
     private final MirrorProgressPlugin plugin;
@@ -234,7 +235,7 @@ public final class GroupCrafts implements Listener {
             sources.put(group + "_" + file.getFileName(), Files.readString(file, java.nio.charset.StandardCharsets.UTF_8));
         }
         var overlay = new Overlay(group, names, tables, craftingAdded, craftingRemoved, smeltingAdded, smeltingRemoved,
-            List.copyOf(problems), Collections.unmodifiableMap(sources));
+            List.copyOf(problems), Collections.unmodifiableMap(sources), Collections.unmodifiableSet(groupCrafting));
         plugin.getLogger().info("Crafts de " + group + ": " + String.join(", ", names) + " · bancada +" + craftingAdded
             + " −" + craftingRemoved + " · fornalha +" + smeltingAdded + " −" + smeltingRemoved);
         for (String problem : problems) {
@@ -339,6 +340,10 @@ public final class GroupCrafts implements Listener {
         }
         try {
             Object matrix = event.getInventory().getClass().getMethod("getInventory").invoke(event.getInventory());
+            if (vanilla.knowsMatchedRecipe()
+                && keepsServerResult(event.isRepair(), vanilla.matchedRecipe(matrix), overlay.craftingRecipes())) {
+                return;
+            }
             computing = true;
             event.getInventory().setResult(vanilla.craft(overlay.tables(), matrix, world));
         } catch (Throwable e) {
@@ -348,6 +353,18 @@ public final class GroupCrafts implements Listener {
         } finally {
             computing = false;
         }
+    }
+
+    /**
+     * Whether the result the server already computed is the group's result too. The server's lookup ran from the
+     * crafting table itself; when the recipe it matched is also in the group (same object, and a group's scripts
+     * only remove recipes or append new ones), the group's lookup would pick that same recipe. Looking it up again
+     * from here would break recipes that check who calls them: Extra Utilities' unstable ingot only comes out when
+     * {@code ContainerWorkbench} is on the stack, so from a plugin it gives nothing. Only a recipe the group removed,
+     * no match at all (the group may add one) or a repair is looked up again.
+     */
+    static boolean keepsServerResult(boolean repair, Object matchedRecipe, Set<Object> groupRecipes) {
+        return !repair && matchedRecipe != null && groupRecipes.contains(matchedRecipe);
     }
 
     private void reportOnce(Throwable e) {
